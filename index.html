@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16233a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Antincendio">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-180.png">
+<title>Checklist manutenzione antincendio</title>
+<style>
+  :root{
+    --inchiostro:#16233a; --inchiostro-2:#2b3d5c; --carta:#f4f2ed; --bianco:#fff;
+    --grigio:#6b7589; --bordo:#dcd8cf;
+    --ok:#1f7a45; --ok-chiaro:#e4f3ea;
+    --allarme:#b3321f; --allarme-chiaro:#fbe9e5;
+    --ambra:#a86a12; --ambra-chiaro:#fdf4e3;
+    --neutro:#55607a; --neutro-chiaro:#eceef3;
+    --raggio:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--carta); color:var(--inchiostro);
+    font-size:17px; line-height:1.45;
+    padding-bottom:env(safe-area-inset-bottom);
+    overscroll-behavior-y:contain;
+  }
+  .testata{
+    background:var(--inchiostro); color:#fff;
+    padding:calc(14px + env(safe-area-inset-top)) 18px 14px;
+    display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:10;
+  }
+  .testata h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px;flex:1}
+  .testata small{display:block;font-weight:400;opacity:.72;font-size:13px;letter-spacing:0}
+  .icona-tonda{
+    width:34px;height:34px;border-radius:50%;background:#9e241a;
+    display:grid;place-items:center;font-size:14px;font-weight:700;flex:none
+  }
+  .barra-avanz{height:4px;background:rgba(255,255,255,.18);position:absolute;left:0;right:0;bottom:0}
+  .barra-avanz > div{height:100%;background:#8fb8e8;transition:width .25s ease}
+  main{padding:20px 16px 44px;max-width:680px;margin:0 auto}
+  h2{font-size:22px;margin:0 0 6px;line-height:1.25;letter-spacing:-.2px}
+  p.sotto{color:var(--grigio);margin:0 0 20px;font-size:15px}
+  label{display:block;font-weight:600;font-size:14px;margin:0 0 7px}
+  input[type=text],select,textarea{
+    width:100%;padding:14px;font-size:17px;font-family:inherit;color:inherit;
+    border:1.5px solid var(--bordo);border-radius:var(--raggio);background:var(--bianco)
+  }
+  textarea{min-height:90px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2.5px solid #7aa7de;outline-offset:1px;border-color:transparent}
+  button{font-family:inherit;font-size:17px;border:none;border-radius:var(--raggio);cursor:pointer;color:inherit}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    width:100%;padding:16px;font-weight:650;background:var(--inchiostro);color:#fff;margin-top:14px
+  }
+  .btn:disabled{opacity:.45}
+  .btn.chiaro{background:var(--bianco);color:var(--inchiostro);border:1.5px solid var(--bordo);font-weight:600}
+  .btn.verde{background:var(--ok)}
+  .scheda{background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:18px;margin-bottom:16px}
+  .scheda h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--grigio)}
+  .campo + .campo{margin-top:16px}
+  .aiuto{font-size:13.5px;color:var(--grigio);margin-top:7px}
+  .avviso{border-radius:var(--raggio);padding:14px 16px;font-size:14.5px;margin-bottom:16px;border:1.5px solid}
+  .avviso.attesa{background:var(--ambra-chiaro);border-color:#e9d4a8;color:var(--ambra)}
+  .avviso.errore{background:var(--allarme-chiaro);border-color:#f0c4bb;color:var(--allarme)}
+  .avviso.info{background:#e9f1fb;border-color:#c4d8f0;color:#24518a}
+  .avviso button{margin-top:10px;padding:10px 14px;font-size:15px;font-weight:600;background:var(--bianco);border:1.5px solid currentColor;color:inherit}
+  .nascosto{display:none !important}
+  .pie{text-align:center;color:var(--grigio);font-size:13px;margin-top:22px}
+  .link{background:none;border:none;color:var(--grigio);text-decoration:underline;font-size:14px;padding:8px}
+
+  /* intestazione check list */
+  .cartiglio{background:var(--inchiostro-2);color:#fff;border-radius:var(--raggio);padding:16px 18px;margin-bottom:14px}
+  .cartiglio .cod{font-size:12.5px;letter-spacing:.8px;opacity:.75;text-transform:uppercase}
+  .cartiglio .nome{font-size:20px;font-weight:700;margin:3px 0 6px;line-height:1.25}
+  .cartiglio .det{font-size:14px;opacity:.85}
+
+  /* una voce per videata */
+  .cartiglio{padding:12px 16px}
+  .cartiglio .det{font-size:14.5px;opacity:.9;margin-top:2px}
+  .verifica{background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:22px 20px;text-align:center}
+  .verifica .num{font-size:13px;font-weight:700;letter-spacing:1.2px;color:var(--grigio);text-transform:uppercase}
+  .verifica .titolo{font-size:24px;font-weight:700;line-height:1.25;margin-top:10px;letter-spacing:-.3px}
+  .verifica .titolo.lungo{font-size:19px;letter-spacing:0}
+  .verifica .sugg{font-size:14.5px;color:var(--grigio);margin-top:8px}
+  .verifica .sugg:empty{display:none}
+  .nota-libera{text-align:center}
+  .nota-libera textarea{margin-top:10px;min-height:80px;font-size:16px}
+  .agg-nota{background:none;color:var(--grigio);font-size:14.5px;text-decoration:underline;padding:12px 4px 2px}
+  .scelte{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .scelta{padding:16px 10px;border-radius:var(--raggio);font-weight:800;font-size:26px;line-height:1;color:#fff;letter-spacing:.5px;border:3px solid transparent}
+  .scelta small{display:block;font-size:14.5px;font-weight:600;letter-spacing:.2px;margin-top:6px;opacity:.92}
+  .scelta.C{grid-column:1 / -1;background:var(--ok);padding:22px 10px}
+  .scelta.NA,.scelta.NE{background:var(--neutro)}
+  .scelta.NC{grid-column:1 / -1;background:var(--allarme);padding:20px 10px}
+  .scelta.scelto{border-color:#f0b429;box-shadow:0 0 0 3px rgba(240,180,41,.35)}
+  .scelta.scelto small::after{content:" · scelta attuale"}
+  .navi{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:16px}
+  .num-nc{font-size:13px;font-weight:700;letter-spacing:1.2px;color:var(--allarme);text-transform:uppercase;margin-bottom:4px}
+  .rnc{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;margin:14px 0 0;color:var(--allarme)}
+  .rnc input{width:22px;height:22px;accent-color:var(--allarme)}
+  .btn.rosso{background:var(--allarme)}
+  .riga.tocca{cursor:pointer}
+  .riga.tocca:active{background:var(--carta)}
+
+  /* riepilogo */
+  .contatori{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+  .contatori div{background:var(--bianco);border:1.5px solid var(--bordo);border-radius:12px;padding:10px 4px;text-align:center}
+  .contatori b{display:block;font-size:24px}
+  .contatori span{font-size:11.5px;color:var(--grigio);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+  .contatori .k-nc b{color:var(--allarme)} .contatori .k-c b{color:var(--ok)}
+  .riga{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--bordo);font-size:15px}
+  .riga:last-child{border-bottom:none}
+  .riga .v{flex:1}
+  .riga .nota{color:var(--allarme);font-size:14px;margin-top:3px;word-break:break-word}
+  .pillola{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;height:fit-content}
+  .pillola.C{background:var(--ok-chiaro);color:var(--ok)}
+  .pillola.NC{background:var(--allarme-chiaro);color:var(--allarme)}
+  .pillola.NA,.pillola.NE{background:var(--neutro-chiaro);color:var(--neutro)}
+  .pillola.RNC{background:#fdf4e3;color:var(--ambra)}
+
+  /* visita */
+  .testa-visita{background:var(--inchiostro-2);color:#fff;border-radius:var(--raggio);padding:16px 18px;margin-bottom:16px}
+  .testa-visita .et{font-size:12.5px;opacity:.75;text-transform:uppercase;letter-spacing:.8px}
+  .testa-visita .cli{font-size:21px;font-weight:700;margin:2px 0 4px;line-height:1.2}
+  .testa-visita .det{font-size:14px;opacity:.85}
+  .intervento{display:flex;gap:12px;align-items:center;background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:14px 14px;margin-bottom:10px;width:100%;text-align:left;font-size:16px}
+  .intervento .info{flex:1}
+  .intervento .tit{font-weight:700;line-height:1.25}
+  .intervento .sub{font-size:13.5px;color:var(--grigio);margin-top:2px}
+  .intervento .stato{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .stato.compilazione{background:var(--ambra-chiaro);color:var(--ambra)}
+  .stato.firma{background:#e9f1fb;color:#24518a}
+  .stato.chiuso{background:var(--ok-chiaro);color:var(--ok)}
+  .vuoto{color:var(--grigio);text-align:center;padding:22px 10px;font-size:15px;border:1.5px dashed var(--bordo);border-radius:var(--raggio)}
+  .btn.tratteggio{background:transparent;color:var(--inchiostro);border:2px dashed #9aa3b5;font-weight:650}
+
+  /* documento */
+  .foglio{background:#fff;border:1px solid #cfcac0;border-radius:6px;padding:16px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:18px}
+  .foglio .az{font-size:13px;font-weight:700}
+  .foglio .mod{font-size:12px;color:var(--grigio)}
+  .foglio .tt{font-size:17px;font-weight:800;margin:6px 0 2px;letter-spacing:.2px}
+  .foglio .nm{font-size:16px;font-weight:700}
+  .foglio dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px;margin:10px 0 12px}
+  .foglio dt{color:var(--grigio)} .foglio dd{margin:0;font-weight:600}
+  .tab-voci{width:100%;border-collapse:collapse;font-size:13.5px}
+  .tab-voci th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--grigio);text-align:left;border-bottom:1.5px solid var(--inchiostro);padding:5px 4px}
+  .tab-voci td{border-bottom:1px solid #e6e2d9;padding:7px 4px;vertical-align:top}
+  .tab-voci td.n{width:26px;color:var(--grigio);font-weight:700}
+  .tab-voci td.e{width:52px;text-align:right}
+  .tab-voci tr.nc td{background:#fff6f4}
+  .tab-voci .nota{color:var(--allarme);font-size:13px;margin-top:2px}
+  .tab-voci tr.tocca{cursor:pointer}
+  .tab-voci tr.tocca:active td{background:var(--carta)}
+  .foglio textarea{font-size:15px;min-height:80px}
+  .foglio .sez{font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-weight:700;color:var(--grigio);margin:16px 0 6px}
+
+  /* firme con penna digitale */
+  .blocco-firma{border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:14px;margin-top:12px;background:#fff;transition:opacity .2s}
+  .blocco-firma.spento{opacity:.42;pointer-events:none}
+  .blocco-firma .passo{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--grigio)}
+  .blocco-firma .chi{font-size:17px;font-weight:700;margin:2px 0 10px}
+  .blocco-firma.fatto{border-color:#a9d3b8}
+  .firma{position:relative;border:2px dashed #b9b3a6;border-radius:12px;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  .firma canvas{display:block;width:100%;height:clamp(200px,34vh,340px);border-radius:12px;cursor:crosshair}
+  .firma .vuota{position:absolute;inset:0;display:grid;place-items:center;color:#b9b3a6;font-size:16px;pointer-events:none;text-align:center;padding:10px}
+  .firma .linea{position:absolute;left:6%;right:6%;bottom:26%;border-bottom:1.5px solid #d5cfc2;pointer-events:none}
+  .firma.bloccata{border-style:solid;border-color:#a9d3b8;touch-action:auto}
+  .firma-azioni{display:flex;gap:10px;margin-top:10px}
+  .firma-azioni .btn{margin-top:0;padding:14px 10px;font-size:16px}
+  .firma-azioni .btn.chiaro{flex:0 0 34%}
+  .ok-firma{color:var(--ok);font-weight:700;font-size:14.5px;margin-top:8px}
+  .spunta{display:flex;align-items:center;gap:10px;font-size:15px;margin-top:12px}
+  .spunta input{width:22px;height:22px}
+  .pdf-pronto{background:var(--ok-chiaro);border:1.5px solid #a9d3b8;border-radius:var(--raggio);padding:16px;margin-top:16px}
+  .pdf-pronto h3{margin:0 0 4px;color:var(--ok);font-size:17px}
+  .pdf-pronto p{margin:0;font-size:14.5px;color:#28553b}
+  .chiuso-banner{background:var(--ok-chiaro);color:var(--ok);font-weight:700;border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+  @media (min-width:700px){ main{max-width:860px} .firma canvas{height:clamp(240px,30vh,360px)} }
+</style>
+</head>
+<body>
+
+<header class="testata">
+  <div class="icona-tonda" id="iniziali">—</div>
+  <h1 id="intestazione">Manutenzione antincendio<small id="sottotitolo">check list di controllo</small></h1>
+  <div class="barra-avanz"><div id="avanzamento" style="width:0%"></div></div>
+</header>
+
+<main>
+
+  <!-- PRIMO ACCESSO -->
+  <section id="s-registrazione" class="nascosto">
+    <h2>Benvenuto</h2>
+    <p class="sotto">Questo telefono o tablet viene collegato al tuo nominativo. Lo inserisci una volta sola.</p>
+    <div class="scheda">
+      <label for="campo-nome">Nome e cognome del tecnico</label>
+      <input type="text" id="campo-nome" autocomplete="name" autocapitalize="words" placeholder="Es. Mario Rossi" enterkeyhint="done">
+    </div>
+    <button class="btn" id="btn-registra">Conferma e continua</button>
+  </section>
+
+  <!-- HOME: NUOVA VISITA -->
+  <section id="s-home" class="nascosto">
+    <div id="avviso-coda" class="avviso attesa nascosto"></div>
+    <div id="avviso-config" class="avviso errore nascosto"></div>
+    <h2 id="saluto">Nuova visita</h2>
+    <p class="sotto" id="data-oggi"></p>
+    <div class="scheda">
+      <div class="campo">
+        <label for="campo-cliente">Cliente</label>
+        <select id="campo-cliente"></select>
+        <div id="riga-cliente-libero" class="nascosto" style="margin-top:10px">
+          <input type="text" id="campo-cliente-libero" placeholder="Ragione sociale del cliente" autocapitalize="words" autocomplete="off">
+        </div>
+      </div>
+      <div class="campo">
+        <label for="campo-ubicazione">Sede / ubicazione <span style="font-weight:400;color:var(--grigio)">(facoltativo)</span></label>
+        <input type="text" id="campo-ubicazione" placeholder="Es. Stabilimento via Roma 10" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="campo-altri">Altri tecnici presenti <span style="font-weight:400;color:var(--grigio)">(facoltativo)</span></label>
+        <input type="text" id="campo-altri" placeholder="Es. Luca Bianchi" autocapitalize="words" autocomplete="off">
+      </div>
+    </div>
+    <button class="btn" id="btn-apri-visita">Inizia la visita</button>
+    <p class="aiuto" style="text-align:center">Nella visita puoi compilare tutte le check list che servono per questo cliente, anche più volte dello stesso tipo.</p>
+    <div class="pie"><button class="link" id="btn-impostazioni">Impostazioni</button></div>
+  </section>
+
+  <!-- VISITA: ELENCO INTERVENTI -->
+  <section id="s-visita" class="nascosto">
+    <div id="avviso-coda-2" class="avviso attesa nascosto"></div>
+    <div class="testa-visita">
+      <div class="et">Visita in corso</div>
+      <div class="cli" id="visita-cliente"></div>
+      <div class="det" id="visita-det"></div>
+    </div>
+    <div id="elenco-interventi"></div>
+    <button class="btn tratteggio" id="btn-nuovo-intervento">+ Aggiungi intervento</button>
+    <button class="btn chiaro" id="btn-chiudi-visita">Chiudi la visita</button>
+    <div class="pie"><button class="link" id="btn-modifica-visita">Modifica dati della visita</button></div>
+  </section>
+
+  <!-- NUOVO INTERVENTO -->
+  <section id="s-nuovo" class="nascosto">
+    <h2>Nuovo intervento</h2>
+    <p class="sotto" id="nuovo-sotto"></p>
+    <div class="scheda">
+      <div class="campo">
+        <label for="campo-tipo">Check list da compilare</label>
+        <select id="campo-tipo"></select>
+        <div class="aiuto" id="aiuto-tipo"></div>
+      </div>
+      <div class="campo">
+        <label for="campo-identificativo">Impianto / identificativo <span id="ident-facolt" style="font-weight:400;color:var(--grigio)">(facoltativo)</span></label>
+        <input type="text" id="campo-identificativo" placeholder="Es. Gruppo pompe 2, Porta REI n. 12, Piano terra" autocomplete="off">
+        <div class="aiuto" id="aiuto-ident">Serve a distinguere più interventi dello stesso tipo.</div>
+      </div>
+    </div>
+    <button class="btn" id="btn-inizia">Inizia la check list</button>
+    <button class="btn chiaro" id="btn-annulla-nuovo">Annulla</button>
+  </section>
+
+  <!-- UNA VOCE PER VIDEATA -->
+  <section id="s-verifica" class="nascosto">
+    <div class="cartiglio">
+      <div class="cod" id="cart-cod"></div>
+      <div class="det" id="cart-det"></div>
+    </div>
+    <div class="verifica">
+      <div class="num" id="num-verifica"></div>
+      <div class="titolo" id="testo-verifica"></div>
+      <div class="sugg" id="sugg-verifica"></div>
+    </div>
+    <div class="nota-libera">
+      <button class="agg-nota" id="btn-agg-nota" type="button">+ aggiungi una nota a questa voce</button>
+      <textarea id="campo-nota-voce" class="nascosto" placeholder="Nota (facoltativa)"></textarea>
+    </div>
+    <div class="scelte">
+      <button class="scelta C" data-e="C" type="button">C<small>Conforme</small></button>
+      <button class="scelta NA" data-e="NA" type="button">NA<small>Non applicabile</small></button>
+      <button class="scelta NE" data-e="NE" type="button">NE<small>Non eseguito</small></button>
+      <button class="scelta NC" data-e="NC" type="button">NC<small>Non conforme</small></button>
+    </div>
+    <div class="pie navi">
+      <button class="link" id="btn-indietro">&larr; Voce precedente</button>
+      <button class="link" id="btn-al-documento">Torna al documento</button>
+      <button class="link" id="btn-alla-visita">Interventi della visita</button>
+    </div>
+    <div class="pie" style="margin-top:4px"><button class="link" id="btn-elimina-intervento">Elimina questo intervento</button></div>
+  </section>
+
+  <!-- NON CONFORMITA' -->
+  <section id="s-nc" class="nascosto">
+    <div class="num-nc" id="num-nc"></div>
+    <h2>Non conformità</h2>
+    <p class="sotto" id="voce-nc"></p>
+    <div class="scheda">
+      <label for="campo-nc">Descrivi la non conformità</label>
+      <textarea id="campo-nc" placeholder="Es. manometro a valle guasto, lancetta bloccata"></textarea>
+      <label class="rnc"><input type="checkbox" id="spunta-rnc"> Risolta durante l'intervento (RNC)</label>
+    </div>
+    <button class="btn rosso" id="btn-conferma-nc">Conferma e prosegui</button>
+    <button class="btn chiaro" id="btn-annulla-nc">Annulla, torna alla voce</button>
+  </section>
+
+  <!-- DOCUMENTO: CHECK LIST COMPILATA + FIRME + PDF -->
+  <section id="s-documento" class="nascosto">
+    <div id="banner-chiuso" class="chiuso-banner nascosto">Documento chiuso: PDF creato, non più modificabile.</div>
+    <div class="foglio">
+      <div style="display:flex;justify-content:space-between;gap:10px">
+        <div class="az" id="doc-azienda"></div>
+        <div class="mod" id="doc-modulo"></div>
+      </div>
+      <div class="tt">CHECK LIST DI CONTROLLO</div>
+      <div class="nm" id="doc-nome"></div>
+      <dl id="doc-dati"></dl>
+      <div class="contatori">
+        <div class="k-c"><b id="k-c">0</b><span>Conformi</span></div>
+        <div><b id="k-na">0</b><span>Non appl.</span></div>
+        <div><b id="k-ne">0</b><span>Non eseg.</span></div>
+        <div class="k-nc"><b id="k-nc">0</b><span>Non conf.</span></div>
+      </div>
+      <p class="aiuto" id="aiuto-tocca" style="margin:0 0 6px">Tocca una voce per correggerla.</p>
+      <table class="tab-voci"><thead><tr><th>N.</th><th>Attività</th><th style="text-align:right">Esito</th></tr></thead><tbody id="doc-voci"></tbody></table>
+      <div class="sez">Note generali</div>
+      <textarea id="campo-note-generali" placeholder="Anomalie da ripristinare, materiale sostituito, osservazioni per il cliente…"></textarea>
+
+      <div class="sez" style="margin-top:22px">Firme — data verifica <span id="doc-data-firme"></span></div>
+      <div class="firme-griglia">
+        <div class="blocco-firma" id="blocco-tecnico">
+          <div class="passo">1 · prima firma</div>
+          <div class="chi">Tecnico responsabile: <span id="nome-tecnico-firma"></span></div>
+          <div class="firma" id="firma-tecnico"><canvas></canvas><div class="linea"></div><div class="vuota">Firma qui con la penna digitale o con il dito</div></div>
+          <div class="firma-azioni" id="azioni-tecnico">
+            <button class="btn chiaro" data-cancella="tecnico">Cancella</button>
+            <button class="btn" id="btn-conferma-tecnico">Conferma firma tecnico</button>
+          </div>
+          <div class="ok-firma nascosto" id="ok-tecnico"></div>
+        </div>
+        <div class="blocco-firma spento" id="blocco-cliente">
+          <div class="passo">2 · seconda firma</div>
+          <div class="chi">Cliente</div>
+          <div id="area-firma-cliente">
+            <label for="campo-firmatario">Nome e cognome di chi firma</label>
+            <input type="text" id="campo-firmatario" autocapitalize="words" autocomplete="off" placeholder="Es. Paolo Verdi">
+            <div class="firma" id="firma-cliente" style="margin-top:12px"><canvas></canvas><div class="linea"></div><div class="vuota">Firma del cliente</div></div>
+          </div>
+          <label class="spunta" id="riga-no-cliente"><input type="checkbox" id="spunta-no-cliente"> Cliente non presente alla firma</label>
+          <div class="firma-azioni" id="azioni-cliente">
+            <button class="btn chiaro" data-cancella="cliente">Cancella</button>
+            <button class="btn" id="btn-conferma-cliente">Conferma firma cliente</button>
+          </div>
+          <div class="ok-firma nascosto" id="ok-cliente"></div>
+        </div>
+      </div>
+      <div class="pie" id="riga-rifai-firme"><button class="link" id="btn-rifai-firme">Rifai le firme</button></div>
+    </div>
+
+    <button class="btn verde" id="btn-crea-pdf" disabled>Crea PDF definitivo</button>
+    <p class="aiuto" id="aiuto-pdf" style="text-align:center">Disponibile dopo la firma del tecnico e del cliente. Dopo la creazione il documento non si può più modificare.</p>
+
+    <div class="pdf-pronto nascosto" id="box-pdf">
+      <h3>PDF creato</h3>
+      <p id="testo-pdf"></p>
+      <button class="btn" id="btn-scarica-pdf">Scarica / apri il PDF</button>
+      <button class="btn chiaro nascosto" id="btn-condividi-pdf">Condividi il PDF</button>
+    </div>
+    <button class="btn chiaro" id="btn-doc-visita">Torna agli interventi della visita</button>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section id="s-impostazioni" class="nascosto">
+    <h2>Impostazioni</h2>
+    <p class="sotto">Dati di questo dispositivo.</p>
+    <div class="scheda">
+      <h3>Tecnico collegato</h3>
+      <input type="text" id="campo-nome-mod" autocapitalize="words">
+      <button class="btn chiaro" id="btn-salva-nome">Salva il nominativo</button>
+    </div>
+    <div class="scheda">
+      <h3>Collegamento</h3>
+      <div id="stato-collegamento" style="font-size:15px"></div>
+      <button class="btn chiaro" id="btn-aggiorna">Aggiorna elenco clienti</button>
+      <button class="btn chiaro" id="btn-invia-coda">Invia i documenti in attesa</button>
+    </div>
+    <button class="btn" id="btn-chiudi-impostazioni">Chiudi</button>
+  </section>
+
+</main>
+
+<script src="config.js"></script>
+<script src="checklist.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
