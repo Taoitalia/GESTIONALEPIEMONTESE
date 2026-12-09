@@ -1028,12 +1028,36 @@ window.addEventListener("error", function (ev) {
           }
           return p;
         });
-        // il piano della visita aperta resta disponibile anche se l'ufficio lo ha chiuso
-        var aperto = stato.visita && stato.visita.pianoId;
-        if (aperto && !nuovi.some(function (p) { return p.id === aperto; }) && locali[aperto]) nuovi.push(locali[aperto]);
+        // piani non piu' assegnati (annullati o eliminati dall'ufficio, riassegnati, completati): spariscono
+        var validi = {}; nuovi.forEach(function (p) { validi[p.id] = true; });
+        var rimossi = Object.keys(locali).filter(function (id) { return !validi[id]; });
         scrivi(CHIAVI.piani, nuovi);
+        if (rimossi.length) togliVisiteDiPiani(rimossi);
         return nuovi;
       });
+  }
+  /* le visite dei piani tolti si chiudono: restano solo eventuali interventi
+     non programmati ancora da firmare (la visita diventa "non programmata") */
+  function togliVisiteDiPiani(ids) {
+    var tutte = visiteAperte(), chiusaCorrente = false;
+    Object.keys(tutte).forEach(function (k) {
+      var v = tutte[k];
+      v.interventi = v.interventi.filter(function (it) { return it.stato === "chiuso" || !it.pianoRef || ids.indexOf(it.pianoRef.id) < 0; });
+      if (v.pianoId && ids.indexOf(v.pianoId) > -1) {
+        var daFirmare = v.interventi.filter(function (it) { return it.stato !== "chiuso"; }).length;
+        if (daFirmare) { v.pianoId = null; v.contratti = v.contratti || []; }
+        else { delete tutte[k]; }
+        if (stato.visita && stato.visita.id === k) chiusaCorrente = true;
+      }
+    });
+    scrivi(CHIAVI.visite, tutte);
+    if (chiusaCorrente) {
+      var rimasta = tutte[stato.visita.id];
+      stato.visita = rimasta || null; stato.it = null; stato.lista = null;
+      if (rimasta) scrivi(CHIAVI.visita, rimasta); else togli(CHIAVI.visita);
+      alert("Il piano di lavoro di questa visita è stato annullato o tolto dall'ufficio: non compare più nella app.");
+      if (stato.visita) disegnaVisita(); else preparaHome();
+    }
   }
   function inCoda(uuid) { return coda().some(function (p) { return p.uuid === uuid; }); }
   function ogniDispositivo(p, fn) { (p.sezioni || []).forEach(function (s) { (s.dispositivi || []).forEach(function (d) { fn(d, s); }); }); }
@@ -1466,7 +1490,21 @@ window.addEventListener("error", function (ev) {
       apriImpostazioni();
     });
   });
-  window.addEventListener("online", function () { svuotaCoda().then(scaricaPiani).catch(function () {}); });
+  /* collegamento con l'ufficio solo all'apertura della app (avvio o ritorno in primo piano):
+     prima invia i documenti in attesa, poi scarica clienti e piani aggiornati */
+  function verificaAllApertura() {
+    return Promise.resolve(svuotaCoda()).catch(function () {}).then(function () {
+      return Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]);
+    }).then(function () {
+      if (!el("s-home").classList.contains("nascosto") && !stato.visita && !el("campo-cliente").value) preparaHome();
+      else if (!el("s-visita").classList.contains("nascosto") && stato.visita) disegnaVisita();
+    });
+  }
+  var nascostaDa = 0;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { nascostaDa = Date.now(); return; }
+    if (nascostaDa && leggi(CHIAVI.tecnico, "")) { nascostaDa = 0; verificaAllApertura(); }
+  });
   window.addEventListener("pagehide", function () { salvaNoteDocumento(); salvaVisita(); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { salvaNoteDocumento(); salvaVisita(); } });
   window.addEventListener("resize", function () {
@@ -1579,9 +1617,5 @@ window.addEventListener("error", function (ev) {
   stato.visita = leggi(CHIAVI.visita, null);
   if (stato.visita && Array.isArray(stato.visita.interventi)) { salvaVisita(); disegnaVisita(); }
   else { stato.visita = null; preparaHome(); }
-  svuotaCoda();
-  Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]).then(function () {
-    if (!el("s-home").classList.contains("nascosto") && !el("campo-cliente").value) preparaHome();
-    else if (!el("s-visita").classList.contains("nascosto")) disegnaVisita();
-  });
+  verificaAllApertura();
 })();
