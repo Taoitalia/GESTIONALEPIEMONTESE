@@ -78,7 +78,9 @@
       body: [
         ["Cliente", pulisci(v.cliente), "Data verifica", dataIt(dataVerifica)],
         ["Sede / ubicazione", pulisci(v.ubicazione || "-"), "Impianto", pulisci(it.identificativo || "-")],
-        ["Tecnici", { content: pulisci(tecnici), colSpan: 3 }]
+        (v.contratti && v.contratti.length
+          ? ["Tecnici", pulisci(tecnici), "Contratto", pulisci(v.contratti.join(", "))]
+          : ["Tecnici", { content: pulisci(tecnici), colSpan: 3 }])
       ]
     });
     y = doc.lastAutoTable.finalY + 4;
@@ -184,7 +186,7 @@
     var d = new Date(it.firme.data_verifica || it.chiuso_il || Date.now());
     var data = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     return (data + " " + l.nome + (it.identificativo ? " " + it.identificativo : "") + " - " + v.cliente)
-      .replace(/[\\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").slice(0, 150) + ".pdf";
+      .replace(/[\\\/:*?"<>|]/g, "-").replace(/[\u2013\u2014]/g, "-").replace(/\s+/g, " ").slice(0, 150) + ".pdf";
   }
 
   window.PdfChecklist = { crea: creaPdf, nomeFile: nomeFile, data: dataIt };

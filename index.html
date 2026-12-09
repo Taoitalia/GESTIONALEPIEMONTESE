@@ -106,6 +106,11 @@
   .rnc{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;margin:14px 0 0;color:var(--allarme)}
   .rnc input{width:22px;height:22px;accent-color:var(--allarme)}
   .btn.rosso{background:var(--allarme)}
+  .sottotipi{display:grid;gap:8px}
+  .sottotipi label{display:flex;align-items:center;gap:12px;border:1.5px solid var(--bordo);border-radius:12px;padding:13px 14px;font-size:16px;font-weight:600;margin:0;cursor:pointer;background:var(--bianco)}
+  .sottotipi label small{display:block;font-weight:400;color:var(--grigio);font-size:13px}
+  .sottotipi input{width:22px;height:22px;accent-color:var(--inchiostro);flex:none}
+  .sottotipi label:has(input:checked){border-color:var(--inchiostro);background:#eef2f8}
   .riga.tocca{cursor:pointer}
   .riga.tocca:active{background:var(--carta)}
 
@@ -140,6 +145,113 @@
   .stato.chiuso{background:var(--ok-chiaro);color:var(--ok)}
   .vuoto{color:var(--grigio);text-align:center;padding:22px 10px;font-size:15px;border:1.5px dashed var(--bordo);border-radius:var(--raggio)}
   .btn.tratteggio{background:transparent;color:var(--inchiostro);border:2px dashed #9aa3b5;font-weight:650}
+
+  /* menu principale */
+  .tit-menu{margin-top:4px}
+  .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
+  .voce-menu{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-align:left;
+    min-height:150px;padding:16px;border-radius:var(--raggio);background:var(--inchiostro);color:#fff;border:none;
+    box-shadow:0 2px 0 rgba(0,0,0,.12);transition:transform .08s ease}
+  .voce-menu .ico{width:48px;height:48px;flex:none;border-radius:12px;background:rgba(255,255,255,.12);color:#ffd9d3;padding:9px;display:block}
+  .voce-menu .testi{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .voce-menu .tt{font-weight:700;font-size:16.5px;line-height:1.22;overflow-wrap:anywhere}
+  .voce-menu small{font-weight:500;font-size:13px;opacity:.75;line-height:1.3}
+  .voce-menu .conta{position:absolute;top:12px;right:12px;background:#fff;color:var(--inchiostro);font-size:12.5px;font-weight:800;border-radius:999px;min-width:26px;height:26px;display:grid;place-items:center;padding:0 7px}
+  .voce-menu:active{transform:scale(.98)}
+  .voce-menu:focus-visible{outline:3px solid #7aa7de;outline-offset:2px}
+  /* sottosezioni: righe larghe, simbolo a sinistra */
+  .menu.uno{grid-template-columns:1fr}
+  .menu.uno .voce-menu{flex-direction:row;align-items:center;min-height:0;padding:16px;background:var(--bianco);color:var(--inchiostro);border:1.5px solid var(--bordo);box-shadow:none}
+  .menu.uno .voce-menu .ico{background:#f3e7e4;color:#9e241a}
+  .menu.uno .voce-menu .tt{font-size:18px}
+  .menu.uno .voce-menu small{color:var(--grigio);opacity:1}
+  .menu.uno .voce-menu .conta{position:static;margin-left:auto;background:var(--inchiostro);color:#fff}
+  .torna-menu{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--bordo);color:var(--inchiostro);font-weight:650;font-size:15px;padding:10px 16px;min-height:44px;border-radius:999px;margin-bottom:14px;background:var(--bianco)}
+  .sez-interventi{border-top:1.5px solid var(--bordo);padding-top:16px}
+  .tit-interventi{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--grigio);margin:0 0 10px}
+  .ico-piccola{width:34px;height:34px;flex:none;border-radius:9px;background:#f3e7e4;color:#9e241a;padding:6px;display:block}
+
+  /* schermi stretti: una colonna, simbolo accanto al testo */
+  @media (max-width:380px){
+    .menu{grid-template-columns:1fr}
+    .voce-menu{flex-direction:row;align-items:center;min-height:0}
+    .voce-menu .conta{position:static;margin-left:auto}
+  }
+  /* tablet in verticale */
+  @media (min-width:700px){
+    main{max-width:880px}
+    .menu{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .menu.uno{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .voce-menu{min-height:172px;padding:20px}
+    .voce-menu .ico{width:56px;height:56px;padding:11px}
+    .voce-menu .tt{font-size:18px}
+    .scelte{gap:14px}
+    .scelta{font-size:30px}
+    .verifica .titolo{font-size:28px}
+    .verifica .titolo.lungo{font-size:22px}
+  }
+  /* tablet in orizzontale e computer */
+  @media (min-width:1100px){
+    main{max-width:1060px}
+    .menu.uno{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #s-verifica .scelte{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #s-verifica .scelta.C,#s-verifica .scelta.NC{grid-column:auto}
+    .foglio{padding:24px 28px}
+  }
+  /* telefono in orizzontale: poca altezza, pulsanti in una riga */
+  @media (max-height:520px) and (orientation:landscape){
+    .scelte{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .scelta.C,.scelta.NC{grid-column:auto}
+    .scelta,.scelta.C,.scelta.NC{padding:12px 6px}
+    .verifica{padding:14px}
+    .verifica .titolo{font-size:19px}
+    .voce-menu{min-height:110px}
+    .testata{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px}
+    .testata small{display:none}
+    main{padding-top:10px}
+    .torna-menu{min-height:36px;padding:6px 12px;margin-bottom:8px;font-size:14px}
+    .cartiglio{padding:8px 12px;margin-bottom:8px}
+    .cartiglio .cod{font-size:11.5px}
+    .cartiglio .det{display:none}
+    .verifica .num{font-size:11.5px}
+    .verifica .titolo{margin-top:4px}
+    .agg-nota{padding:6px 4px 0}
+    .scelte{margin-top:8px}
+    .scelta small{font-size:12.5px;margin-top:3px}
+  }
+
+  /* piano di lavoro */
+  .piano-testa{background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:14px 16px;margin-bottom:14px}
+  .piano-testa .etc{font-size:12.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--grigio);font-weight:700}
+  .chip-c{display:inline-block;background:#eceef3;color:#3d4760;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin:4px 4px 0 0}
+  .nota-piano{background:var(--ambra-chiaro);color:#6f4708;border-radius:10px;padding:10px 12px;font-size:14.5px;white-space:pre-wrap;margin-top:10px}
+  .lav-piano{font-size:14px;margin-top:10px}
+  .lav-piano li{margin-bottom:4px}
+  .gruppo-disp{margin:14px 0 6px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .gruppo-disp .sg{background:var(--inchiostro);color:#fff;border-radius:6px;padding:1px 7px;font-size:12px}
+  .disp{display:flex;gap:12px;align-items:center;background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:12px 14px;margin-bottom:8px;width:100%;text-align:left;font-size:15.5px}
+  .disp .info{flex:1}
+  .disp .tit{font-weight:700;line-height:1.25}
+  .disp .sub{font-size:13px;color:var(--grigio);margin-top:3px}
+  .disp.fatto{opacity:.65}
+  .disp.fatto .tit{text-decoration:line-through}
+  .chip-att{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;margin:4px 4px 0 0;background:#eceef3;color:#3d4760}
+  .chip-att.fatto{background:var(--ok-chiaro);color:var(--ok);text-decoration:line-through}
+  .chip-att.corso{background:var(--ambra-chiaro);color:var(--ambra)}
+  .completati>summary{cursor:pointer;color:var(--grigio);font-weight:650;padding:10px 0}
+  .dati-disp{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:0 0 12px}
+  .dati-disp dt{color:var(--grigio)} .dati-disp dd{margin:0;font-weight:600;word-break:break-word}
+  .dati-disp .attesa{display:block;color:var(--ambra);font-weight:600;font-size:13px}
+  .att-btn{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--bianco);border:1.5px solid var(--bordo);border-radius:var(--raggio);padding:14px;margin-bottom:8px;font-size:16px}
+  .att-btn .info{flex:1} .att-btn .tit{font-weight:700} .att-btn .sub{font-size:13px;color:var(--grigio)}
+  .att-btn.fatto{background:var(--ok-chiaro);border-color:#a9d3b8}
+  .campo-mod{margin-bottom:12px}
+  .campo-mod .prima{font-size:12.5px;color:var(--grigio);margin-top:3px}
+  .piano-card{display:block;width:100%;text-align:left;background:var(--inchiostro);color:#fff;border-radius:var(--raggio);padding:16px;margin-bottom:10px;border:none}
+  .piano-card .cl{font-size:17px;font-weight:700} .piano-card .lu{font-size:14px;opacity:.85;margin-top:2px}
+  .piano-card .pr{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+  .piano-card .barra{flex:1;height:7px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
+  .piano-card .barra div{height:100%;background:#8fd1a8}
 
   /* documento */
   .foglio{background:#fff;border:1px solid #cfcac0;border-radius:6px;padding:16px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:18px}
@@ -182,7 +294,7 @@
   .pdf-pronto h3{margin:0 0 4px;color:var(--ok);font-size:17px}
   .pdf-pronto p{margin:0;font-size:14.5px;color:#28553b}
   .chiuso-banner{background:var(--ok-chiaro);color:var(--ok);font-weight:700;border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:12px}
-  @media (min-width:700px){ main{max-width:860px} .firma canvas{height:clamp(240px,30vh,360px)} }
+  @media (min-width:700px){ .firma canvas{height:clamp(240px,30vh,360px)} }
 </style>
 </head>
 <body>
@@ -210,6 +322,7 @@
   <section id="s-home" class="nascosto">
     <div id="avviso-coda" class="avviso attesa nascosto"></div>
     <div id="avviso-config" class="avviso errore nascosto"></div>
+    <div id="piani-assegnati"></div>
     <h2 id="saluto">Nuova visita</h2>
     <p class="sotto" id="data-oggi"></p>
     <div class="scheda">
@@ -242,22 +355,66 @@
       <div class="cli" id="visita-cliente"></div>
       <div class="det" id="visita-det"></div>
     </div>
-    <div id="elenco-interventi"></div>
-    <button class="btn tratteggio" id="btn-nuovo-intervento">+ Aggiungi intervento</button>
+    <div id="blocco-piano" class="nascosto"></div>
+    <h2 class="tit-menu" id="tit-menu">Menù principale</h2>
+    <p class="sotto" style="margin-bottom:12px" id="sotto-menu">Scegli il tipo di intervento da aggiungere alla visita.</p>
+    <div class="menu" id="menu-principale"></div>
+
+    <div class="sez-interventi">
+      <h3 class="tit-interventi">Interventi di questa visita</h3>
+      <div id="elenco-interventi"></div>
+    </div>
     <button class="btn chiaro" id="btn-chiudi-visita">Chiudi la visita</button>
     <div class="pie"><button class="link" id="btn-modifica-visita">Modifica dati della visita</button></div>
   </section>
 
+  <!-- DISPOSITIVO DEL PIANO -->
+  <section id="s-dispositivo" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <div class="cartiglio">
+      <div class="cod" id="disp-sezione"></div>
+      <div class="nome" id="disp-nome"></div>
+      <div class="det" id="disp-cliente"></div>
+    </div>
+    <h3 class="tit-interventi">Check list da compilare</h3>
+    <div id="disp-attivita"></div>
+    <div class="scheda" style="margin-top:16px">
+      <h3>Dati del dispositivo</h3>
+      <dl class="dati-disp" id="disp-dati"></dl>
+      <div class="avviso attesa nascosto" id="disp-attesa"></div>
+      <button class="btn chiaro" id="btn-modifica-dati">Modifica i dati</button>
+    </div>
+  </section>
+
+  <!-- PROPOSTA DI MODIFICA DATI -->
+  <section id="s-modifica" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <h2>Modifica i dati</h2>
+    <p class="sotto" id="mod-nome"></p>
+    <div class="avviso info">Le modifiche vengono inviate all'ufficio e diventano valide solo dopo la sua approvazione.</div>
+    <div class="scheda" id="mod-campi"></div>
+    <button class="btn" id="btn-proponi">Proponi le modifiche all'ufficio</button>
+    <button class="btn chiaro" id="btn-annulla-mod">Annulla</button>
+  </section>
+
+  <!-- SOTTOSEZIONI DI UNA VOCE DEL MENU -->
+  <section id="s-sezione" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <h2 id="sezione-titolo"></h2>
+    <p class="sotto" id="sezione-sotto"></p>
+    <div class="menu uno" id="menu-sezione"></div>
+  </section>
+
   <!-- NUOVO INTERVENTO -->
   <section id="s-nuovo" class="nascosto">
-    <h2>Nuovo intervento</h2>
-    <p class="sotto" id="nuovo-sotto"></p>
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <div class="cartiglio">
+      <div class="cod" id="nuovo-sezione"></div>
+      <div class="nome" id="nuovo-nome"></div>
+      <div class="det" id="nuovo-sotto"></div>
+    </div>
     <div class="scheda">
-      <div class="campo">
-        <label for="campo-tipo">Check list da compilare</label>
-        <select id="campo-tipo"></select>
-        <div class="aiuto" id="aiuto-tipo"></div>
-      </div>
+      <div class="aiuto" id="aiuto-tipo" style="margin:0 0 14px"></div>
       <div class="campo">
         <label for="campo-identificativo">Impianto / identificativo <span id="ident-facolt" style="font-weight:400;color:var(--grigio)">(facoltativo)</span></label>
         <input type="text" id="campo-identificativo" placeholder="Es. Gruppo pompe 2, Porta REI n. 12, Piano terra" autocomplete="off">
@@ -265,11 +422,12 @@
       </div>
     </div>
     <button class="btn" id="btn-inizia">Inizia la check list</button>
-    <button class="btn chiaro" id="btn-annulla-nuovo">Annulla</button>
+    <button class="btn chiaro nascosto" id="btn-torna-sezione">&larr; Indietro</button>
   </section>
 
   <!-- UNA VOCE PER VIDEATA -->
   <section id="s-verifica" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
     <div class="cartiglio">
       <div class="cod" id="cart-cod"></div>
       <div class="det" id="cart-det"></div>
@@ -292,13 +450,13 @@
     <div class="pie navi">
       <button class="link" id="btn-indietro">&larr; Voce precedente</button>
       <button class="link" id="btn-al-documento">Torna al documento</button>
-      <button class="link" id="btn-alla-visita">Interventi della visita</button>
     </div>
     <div class="pie" style="margin-top:4px"><button class="link" id="btn-elimina-intervento">Elimina questo intervento</button></div>
   </section>
 
   <!-- NON CONFORMITA' -->
   <section id="s-nc" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
     <div class="num-nc" id="num-nc"></div>
     <h2>Non conformità</h2>
     <p class="sotto" id="voce-nc"></p>
@@ -313,6 +471,7 @@
 
   <!-- DOCUMENTO: CHECK LIST COMPILATA + FIRME + PDF -->
   <section id="s-documento" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù principale</button>
     <div id="banner-chiuso" class="chiuso-banner nascosto">Documento chiuso: PDF creato, non più modificabile.</div>
     <div class="foglio">
       <div style="display:flex;justify-content:space-between;gap:10px">
@@ -373,7 +532,7 @@
       <button class="btn" id="btn-scarica-pdf">Scarica / apri il PDF</button>
       <button class="btn chiaro nascosto" id="btn-condividi-pdf">Condividi il PDF</button>
     </div>
-    <button class="btn chiaro" id="btn-doc-visita">Torna agli interventi della visita</button>
+    <button class="btn chiaro torna-menu-grande" type="button">Torna al menù principale</button>
   </section>
 
   <!-- IMPOSTAZIONI -->
@@ -388,7 +547,7 @@
     <div class="scheda">
       <h3>Collegamento</h3>
       <div id="stato-collegamento" style="font-size:15px"></div>
-      <button class="btn chiaro" id="btn-aggiorna">Aggiorna elenco clienti</button>
+      <button class="btn chiaro" id="btn-aggiorna">Aggiorna clienti e piani di lavoro</button>
       <button class="btn chiaro" id="btn-invia-coda">Invia i documenti in attesa</button>
     </div>
     <button class="btn" id="btn-chiudi-impostazioni">Chiudi</button>

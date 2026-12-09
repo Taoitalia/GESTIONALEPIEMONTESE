@@ -17,7 +17,8 @@ della linea. Una check list lasciata a metà si riprende dalla schermata inizial
 
 ## Check list incluse
 
-Gruppo elettropompa · gruppo motopompa · elettropompa + motopompa · sprinkler a umido ·
+Estintori UNI 9994-1 (controllo periodico, revisione programmata, collaudo) ·
+gruppo elettropompa · gruppo motopompa · elettropompa + motopompa · sprinkler a umido ·
 sprinkler a secco · rete idrica · rilevazione incendio · illuminazione di sicurezza ·
 evacuatori fumo e calore · serramenti tagliafuoco · cassetta pronto soccorso.
 

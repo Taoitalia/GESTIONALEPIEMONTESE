@@ -9,7 +9,7 @@
   var LISTE = window.CHECKLIST || [];
   var CHIAVI = {
     tecnico: "ai.tecnico", dispositivo: "ai.dispositivo", clienti: "ai.clienti",
-    coda: "ai.coda", visita: "ai.visita", ultimaLista: "ai.ultimaLista"
+    coda: "ai.coda", visita: "ai.visita", ultimaLista: "ai.ultimaLista", piani: "ai.piani"
   };
 
   var el = function (id) { return document.getElementById(id); };
@@ -35,7 +35,7 @@
   }
 
   // ---------- navigazione ----------
-  var SCHERMATE = ["s-registrazione", "s-home", "s-visita", "s-nuovo", "s-verifica", "s-nc", "s-documento", "s-impostazioni"];
+  var SCHERMATE = ["s-registrazione", "s-home", "s-visita", "s-dispositivo", "s-modifica", "s-sezione", "s-nuovo", "s-verifica", "s-nc", "s-documento", "s-impostazioni"];
   function mostra(id) {
     SCHERMATE.forEach(function (s) { el(s).classList.toggle("nascosto", s !== id); });
     window.scrollTo(0, 0);
@@ -168,6 +168,7 @@
     el("btn-apri-visita").textContent = v ? "Salva e torna alla visita" : "Inizia la visita";
     el("data-oggi").textContent = oggi();
     aggiornaCampoCliente();
+    if (v) el("piani-assegnati").innerHTML = ""; else disegnaPianiHome();
 
     var avvisoCfg = el("avviso-config");
     avvisoCfg.classList.toggle("nascosto", configurata());
@@ -222,6 +223,8 @@
       var l = trovaLista(it.listaId); if (!l) return;
       var st = statoIntervento(it, l);
       var b = document.createElement("button"); b.type = "button"; b.className = "intervento";
+      var ic = document.createElement("span"); ic.className = "ico-piccola"; ic.innerHTML = icona(iconaLista(l.id));
+      b.appendChild(ic);
       var info = document.createElement("div"); info.className = "info";
       var t = document.createElement("div"); t.className = "tit"; t.textContent = l.nome;
       var s = document.createElement("div"); s.className = "sub";
@@ -232,6 +235,8 @@
       b.addEventListener("click", function () { apriIntervento(it.id); });
       cont.appendChild(b);
     });
+    disegnaMenu();
+    disegnaBloccoPiano();
     var aperti = v.interventi.filter(function (it) { return it.stato !== "chiuso"; }).length;
     el("btn-chiudi-visita").textContent = aperti ? "Chiudi la visita (" + aperti + " da completare)" : "Chiudi la visita";
     stato.it = null; stato.lista = null;
@@ -248,38 +253,127 @@
     if (!confirm(msg)) return;
     stato.visita = null;
     togli(CHIAVI.visita);
-    svuotaCoda();
+    svuotaCoda().then(scaricaPiani).then(function () { if (!stato.visita && !el("s-home").classList.contains("nascosto")) preparaHome(); }).catch(function () {});
     preparaHome();
   }
 
+  // ---------- menu principale ----------
+  /* Simboli disegnati a linee (24x24): restano nitidi su ogni schermo. */
+  var ICONE = {
+    estintore: '<path d="M9 8h6v12a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/><path d="M10 8V5.5h4V8"/><path d="M14 5.5h2.5l2.5 2.5"/><path d="M12 3v2.5"/><path d="M9 13h6"/>',
+    porta: '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M3.5 21h17"/><path d="M14 11.5v1.5"/><path d="M9 7h4"/>',
+    luce: '<rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M7 12h9"/><path d="M13.5 9.5 16 12l-2.5 2.5"/><path d="M5 4l1.5 2M19 4l-1.5 2M12 3v2.5"/>',
+    acqua: '<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5"/>',
+    pompa: '<circle cx="9.5" cy="12.5" r="5"/><circle cx="9.5" cy="12.5" r="1.4"/><path d="M14.5 10.5h6v4h-6"/><path d="M5.5 20.5h8"/><path d="M9.5 17.5v3"/><path d="M9.5 4v3.5"/>',
+    rilevatore: '<path d="M3.5 5h17"/><path d="M5.5 5v1.5c0 2.8 2.9 4.5 6.5 4.5s6.5-1.7 6.5-4.5V5"/><path d="M8.5 14.5c-.8 1.2.8 2.3 0 3.5M12 14.5c-.8 1.2.8 2.3 0 3.5M15.5 14.5c-.8 1.2.8 2.3 0 3.5"/>',
+    sprinkler: '<path d="M12 3v5"/><path d="M8 8h8"/><path d="M10 8l1 4h2l1-4"/><path d="M12 15v1.5M8 14.5l-1.2 2M16 14.5l1.2 2M5 13l-2 1M19 13l2 1M12 19.5v1M7.5 19l-.8 1.5M16.5 19l.8 1.5"/>',
+    efc: '<path d="M3 20.5h18"/><path d="M4.5 20.5 8 13.5h8l3.5 7"/><path d="M12 11V3"/><path d="M9 6l3-3 3 3"/><path d="M7.5 9.5l1.5-1.5M16.5 9.5 15 8"/>',
+    soccorso: '<rect x="3" y="6.5" width="18" height="13.5" rx="2"/><path d="M9 6.5V4.5h6v2"/><path d="M12 10v6.5M8.75 13.25h6.5"/>',
+    controllo: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 13l2.5 2.5 4.5-4.5"/>',
+    revisione: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/>',
+    collaudo: '<path d="M4 16.5a8 8 0 1 1 16 0"/><path d="M12 16.5l4-5"/><path d="M6.5 16.5h1M16.5 16.5h1M12 8.5v1"/><circle cx="12" cy="16.5" r="1.3"/>'
+  };
+  function icona(nome) {
+    return '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONE[nome] || ICONE.controllo) + '</svg>';
+  }
+  var ICONA_LISTA = { "EST-CP": "controllo", "EST-RP": "revisione", "EST-CL": "collaudo", S32: "porta", S37: "luce",
+    S56: "acqua", S04: "pompa", S05: "pompa", S06: "pompa", R01: "rilevatore", S07: "sprinkler", S08: "sprinkler", S25: "efc", PS30: "soccorso" };
+  function iconaLista(id) { return ICONA_LISTA[id] || "controllo"; }
+
+  /* Le sei voci del menu principale; quelle con piu' check list aprono le sottosezioni. */
+  var MENU = [
+    { titolo: "Estintori", icona: "estintore", liste: ["EST-CP", "EST-RP", "EST-CL"] },
+    { titolo: "Serramenti tagliafuoco", icona: "porta", liste: ["S32"] },
+    { titolo: "Illuminazione di sicurezza", icona: "luce", liste: ["S37"] },
+    { titolo: "Impianto idrico e gruppi pressurizzazione", icona: "acqua", liste: ["S56", "S04", "S05", "S06"] },
+    { titolo: "Impianto rilevazione incendio, sprinkler ed evacuatori fumo/calore", icona: "rilevatore", liste: ["R01", "S07", "S08", "S25"] },
+    { titolo: "Cassetta pronto soccorso", icona: "soccorso", liste: ["PS30"] }
+  ];
+  function vocePerLista(id) {
+    for (var i = 0; i < MENU.length; i++) if (MENU[i].liste.indexOf(id) > -1) return MENU[i];
+    return null;
+  }
+  function nomeBreve(l) { return l.sottotipo || l.nome; }
+  function contaInVisita(ids) {
+    return stato.visita.interventi.filter(function (it) { return ids.indexOf(it.listaId) > -1; }).length;
+  }
+  function bottoneMenu(titolo, sotto, ic, conta, azione) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "voce-menu";
+    var i = document.createElement("span"); i.className = "ico"; i.innerHTML = icona(ic);
+    var t = document.createElement("span"); t.className = "tt"; t.textContent = titolo;
+    var sm = document.createElement("small"); sm.textContent = sotto;
+    var tx = document.createElement("span"); tx.className = "testi"; tx.appendChild(t); tx.appendChild(sm);
+    b.appendChild(i); b.appendChild(tx);
+    if (conta) { var c = document.createElement("span"); c.className = "conta"; c.textContent = conta; c.title = "interventi in questa visita"; b.appendChild(c); }
+    b.addEventListener("click", azione);
+    return b;
+  }
+  function disegnaMenu() {
+    var box = el("menu-principale");
+    box.innerHTML = "";
+    MENU.forEach(function (m) {
+      var liste = m.liste.map(trovaLista).filter(Boolean);
+      var sotto = liste.length > 1 ? liste.length + " tipi di intervento" : liste[0].voci.length + " punti di controllo";
+      box.appendChild(bottoneMenu(m.titolo, sotto, m.icona, contaInVisita(m.liste), function () {
+        if (liste.length > 1) apriSezione(m); else preparaNuovo(liste[0].id);
+      }));
+    });
+  }
+  function apriSezione(m) {
+    stato.sezione = m;
+    el("sezione-titolo").textContent = m.titolo;
+    el("sezione-sotto").textContent = stato.visita.cliente + " · scegli il tipo di intervento";
+    var box = el("menu-sezione");
+    box.innerHTML = "";
+    m.liste.map(trovaLista).filter(Boolean).forEach(function (l) {
+      box.appendChild(bottoneMenu(nomeBreve(l), l.voci.length + " punti di controllo" + (l.norma ? " · " + l.norma : ""),
+        iconaLista(l.id), contaInVisita([l.id]), function () { preparaNuovo(l.id); }));
+    });
+    avanzamento(0);
+    mostra("s-sezione");
+  }
+  function tornaAlMenu() {
+    salvaNoteDocumento();
+    salvaVisita();
+    stato.daDocumento = false;
+    if (stato.visita) disegnaVisita(); else preparaHome();
+  }
+
   // ---------- nuovo intervento ----------
-  function preparaNuovo() {
-    var tipo = el("campo-tipo");
-    tipo.innerHTML = "";
-    tipo.appendChild(new Option("— scegli la check list —", ""));
-    LISTE.forEach(function (l) { tipo.appendChild(new Option(l.nome, l.id)); });
-    tipo.value = leggi(CHIAVI.ultimaLista, "") || "";
-    el("campo-identificativo").value = "";
+  function preparaNuovo(id) {
+    var l = trovaLista(id), m = vocePerLista(id);
+    stato.nuovaLista = l;
+    el("nuovo-sezione").textContent = m && m.liste.length > 1 ? m.titolo : "Nuovo intervento";
+    el("nuovo-nome").textContent = nomeBreve(l);
     el("nuovo-sotto").textContent = stato.visita.cliente + (stato.visita.ubicazione ? " — " + stato.visita.ubicazione : "");
+    el("btn-torna-sezione").classList.toggle("nascosto", !(m && m.liste.length > 1));
+    el("campo-identificativo").value = "";
     aggiornaAiutoTipo();
     mostra("s-nuovo");
+    setTimeout(function () { el("campo-identificativo").focus(); }, 150);
   }
+  function listaScelta() { return stato.nuovaLista || null; }
   function stessoTipo(id) {
     return stato.visita.interventi.filter(function (it) { return it.listaId === id; });
   }
   function aggiornaAiutoTipo() {
-    var l = trovaLista(el("campo-tipo").value);
-    el("aiuto-tipo").textContent = l ? l.voci.length + " voci · modulo " + l.modulo + " · versione " + l.versione +
+    var l = listaScelta();
+    el("aiuto-tipo").textContent = l ? l.voci.length + " punti di controllo · " + l.modulo + " · versione " + l.versione +
       (l.norma ? " · rif. norm. " + l.norma : "") : "";
     var gia = l ? stessoTipo(l.id).length : 0;
+    var estintore = l && l.gruppo === "Estintori";
+    el("campo-identificativo").placeholder = estintore
+      ? "Es. postazione 12 — matricola 123456"
+      : "Es. Gruppo pompe 2, Porta REI n. 12, Piano terra";
     el("ident-facolt").textContent = gia ? "(obbligatorio)" : "(facoltativo)";
     el("aiuto-ident").textContent = gia
-      ? "In questa visita c'è già " + (gia === 1 ? "un intervento" : gia + " interventi") + " di questo tipo: indica quale impianto stai controllando."
-      : "Serve a distinguere più interventi dello stesso tipo.";
+      ? "In questa visita c'è già " + (gia === 1 ? "un intervento" : gia + " interventi") + " di questo tipo: indica quale " + (estintore ? "estintore" : "impianto") + " stai controllando."
+      : estintore ? "Indica postazione e/o matricola dell'estintore." : "Serve a distinguere più interventi dello stesso tipo.";
   }
   function iniziaIntervento() {
-    var l = trovaLista(el("campo-tipo").value);
-    if (!l) { alert("Scegli la check list da compilare."); return; }
+    var l = listaScelta();
+    if (!l) { tornaAlMenu(); return; }
     var ident = el("campo-identificativo").value.trim().replace(/\s+/g, " ");
     var gia = stessoTipo(l.id);
     if (gia.length) {
@@ -296,7 +390,6 @@
       noteGenerali: "", firme: {}
     };
     stato.visita.interventi.push(it);
-    scrivi(CHIAVI.ultimaLista, l.id);
     salvaVisita();
     stato.it = it; stato.lista = l; stato.daDocumento = false;
     mostraVoce();
@@ -554,7 +647,8 @@
     var blob;
     try {
       it.chiuso_il = new Date().toISOString();
-      it.visita_al_pdf = { cliente: stato.visita.cliente, ubicazione: stato.visita.ubicazione, altri: stato.visita.altri, tecnico: stato.visita.tecnico };
+      it.visita_al_pdf = { cliente: stato.visita.cliente, ubicazione: stato.visita.ubicazione, altri: stato.visita.altri, tecnico: stato.visita.tecnico,
+                           contratti: stato.visita.contratti || [] };
       it.azienda_al_pdf = CFG.NOME_AZIENDA || "";
       blob = PdfChecklist.crea(datiPdf());
     } catch (e) {
@@ -565,6 +659,7 @@
     }
     it.stato = "chiuso";
     salvaVisita();
+    segnaFattoNelPiano(it);
     bottone.textContent = "Crea PDF definitivo";
     ultimoPdf = { id: it.id, blob: blob };
     mostraDocumento();
@@ -583,7 +678,9 @@
         esiti: it.risposte.map(function (r, i) { return { n: i + 1, voce: l.voci[i], esito: r.e, nota: r.nota, rnc: r.e === "NC" && r.rnc }; }),
         note_generali: (it.noteGenerali || "").trim(),
         cliente_assente: !!it.firme.cliente_assente, firmatario_cliente: it.firme.firmatario || "",
-        pdf_nome: PdfChecklist.nomeFile(datiPdf()), pdf: b64
+        pdf_nome: PdfChecklist.nomeFile(datiPdf()), pdf: b64,
+        contratti: v.contratti || [],
+        piano: it.pianoRef ? { id: it.pianoRef.id, dispositivo: it.pianoRef.dispositivo, lista: it.pianoRef.lista } : null
       };
       var c = coda(); c.push(pacco);
       if (!scrivi(CHIAVI.coda, c)) {
@@ -711,6 +808,311 @@
   }
   var FIRME = { tecnico: Firma("firma-tecnico"), cliente: Firma("firma-cliente") };
 
+
+  // ---------- piani di lavoro assegnati dall'ufficio ----------
+  function piani() { var p = leggi(CHIAVI.piani, []); return Array.isArray(p) ? p : []; }
+  function trovaPiano(id) { return piani().filter(function (p) { return p.id === id; })[0] || null; }
+  function salvaPiano(p) { scrivi(CHIAVI.piani, piani().map(function (x) { return x.id === p.id ? p : x; })); }
+  function pianoCorrente() { return stato.visita && stato.visita.pianoId ? trovaPiano(stato.visita.pianoId) : null; }
+
+  /* scarica i piani del tecnico; le attivita' gia' chiuse qui ma non ancora
+     registrate in ufficio (coda offline) restano chiuse */
+  function scaricaPiani() {
+    if (!configurata() || !stato.tecnico) return Promise.resolve(piani());
+    var url = CFG.URL_SCRIPT + "?azione=piani&codice=" + encodeURIComponent(CFG.CODICE_APP) +
+              "&tecnico=" + encodeURIComponent(stato.tecnico) + "&t=" + Date.now();
+    return fetch(url, { method: "GET", redirect: "follow" })
+      .then(function (r) { if (!r.ok) throw new Error("risposta " + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || d.ok !== true) throw new Error((d && d.errore) || "rifiutata");
+        var locali = {}; piani().forEach(function (p) { locali[p.id] = p; });
+        var nuovi = (d.piani || []).map(function (p) {
+          var l = locali[p.id];
+          if (l) {
+            var fatte = {};
+            ogniDispositivo(l, function (dev) { dev.attivita.forEach(function (a) { if (a.stato === "fatto") fatte[dev.id + "|" + a.listaId] = a; }); });
+            ogniDispositivo(p, function (dev) { dev.attivita.forEach(function (a, i) { var f = fatte[dev.id + "|" + a.listaId]; if (f && a.stato !== "fatto") dev.attivita[i] = f; }); });
+            p.modifiche_locali = (l.modifiche_locali || []).filter(function (m) { return inCoda(m.uuid); });
+          }
+          return p;
+        });
+        // il piano della visita aperta resta disponibile anche se l'ufficio lo ha chiuso
+        var aperto = stato.visita && stato.visita.pianoId;
+        if (aperto && !nuovi.some(function (p) { return p.id === aperto; }) && locali[aperto]) nuovi.push(locali[aperto]);
+        scrivi(CHIAVI.piani, nuovi);
+        return nuovi;
+      });
+  }
+  function inCoda(uuid) { return coda().some(function (p) { return p.uuid === uuid; }); }
+  function ogniDispositivo(p, fn) { (p.sezioni || []).forEach(function (s) { (s.dispositivi || []).forEach(function (d) { fn(d, s); }); }); }
+  function dispCompletato(d) { return d.attivita.length > 0 && d.attivita.every(function (a) { return a.stato === "fatto"; }); }
+  function contaPiano(p) {
+    var k = { tot: 0, fatti: 0 };
+    ogniDispositivo(p, function (d) { if (!d.attivita.length) return; k.tot++; if (dispCompletato(d)) k.fatti++; });
+    return k;
+  }
+  function nomeDispositivo(d) {
+    return ["N. " + (d.n || "s/n"), d.campi["Matricola"] ? "matr. " + d.campi["Matricola"] : "", d.campi["Ubicazione"]].filter(Boolean).join(" · ");
+  }
+  function riassuntoDisp(d) {
+    var c = d.campi;
+    return [c["Carica Est."], c["Peso"] ? c["Peso"] + (/CO2|POLVERE/i.test(c["Carica Est."] || "") ? " kg" : "") : "", c["Tipo"], c["REI"] ? "REI " + c["REI"] : "", c["Anno"]].filter(Boolean).join(" · ");
+  }
+  function nomeBreveLista(id) { var l = trovaLista(id); return l ? (l.sottotipo || l.nome) : id; }
+
+  function disegnaPianiHome() {
+    var box = el("piani-assegnati"), lista = piani().filter(function (p) { var k = contaPiano(p); return k.fatti < k.tot || !k.tot; });
+    box.innerHTML = "";
+    if (!lista.length) return;
+    var h = document.createElement("h2"); h.textContent = "Piani di lavoro assegnati"; box.appendChild(h);
+    var p0 = document.createElement("p"); p0.className = "sotto"; p0.textContent = "Inviati dall'ufficio. Tocca un piano per iniziare la visita."; box.appendChild(p0);
+    lista.forEach(function (p) {
+      var k = contaPiano(p);
+      var b = document.createElement("button"); b.type = "button"; b.className = "piano-card";
+      var c = document.createElement("div"); c.className = "cl"; c.textContent = p.cliente.nome;
+      var l = document.createElement("div"); l.className = "lu"; l.textContent = p.luogo;
+      var pr = document.createElement("div"); pr.className = "pr";
+      pr.innerHTML = "<span></span><div class='barra'><div></div></div><span></span>";
+      pr.children[0].textContent = "Contratto " + p.contratti.join(", ");
+      pr.children[1].firstChild.style.width = (k.tot ? Math.round(k.fatti / k.tot * 100) : 0) + "%";
+      pr.children[2].textContent = k.fatti + " di " + k.tot + " dispositivi";
+      b.appendChild(c); b.appendChild(l); b.appendChild(pr);
+      b.addEventListener("click", function () { apriPiano(p.id); });
+      box.appendChild(b);
+    });
+    var sep = document.createElement("div"); sep.style.cssText = "border-top:1.5px solid var(--bordo);margin:18px 0"; box.appendChild(sep);
+  }
+
+  function apriPiano(id) {
+    var p = trovaPiano(id);
+    if (!p) return;
+    stato.visita = { id: idCasuale(), tecnico: stato.tecnico, aperta_il: new Date().toISOString(), interventi: [],
+      cliente: p.cliente.nome, ubicazione: p.luogo, altri: "", pianoId: p.id, contratti: p.contratti };
+    salvaVisita();
+    disegnaVisita();
+  }
+
+  function disegnaBloccoPiano() {
+    var p = pianoCorrente(), box = el("blocco-piano");
+    box.classList.toggle("nascosto", !p);
+    el("tit-menu").textContent = p ? "Altri interventi" : "Menù principale";
+    el("sotto-menu").textContent = p ? "Interventi non previsti dal piano di lavoro." : "Scegli il tipo di intervento da aggiungere alla visita.";
+    if (!p) return;
+    box.innerHTML = "";
+    var t = document.createElement("div"); t.className = "piano-testa";
+    var c = p.cliente;
+    t.innerHTML = "<div class='etc'>Piano di lavoro</div><div class='contr'></div><div class='dati-cli sotto' style='margin:8px 0 0;font-size:14px'></div>";
+    t.querySelector(".contr").innerHTML = p.contratti.map(function () { return "<span class='chip-c'></span>"; }).join("");
+    Array.prototype.forEach.call(t.querySelectorAll(".chip-c"), function (x, i) { x.textContent = "Contratto " + p.contratti[i]; });
+    t.querySelector(".dati-cli").textContent = "Cliente: " + [c.nome, c.indirizzo, [c.cap, c.citta, c.provincia].filter(Boolean).join(" ")].filter(Boolean).join(" — ") +
+      (c.telefono ? " · tel. " + c.telefono : "") + (p.registro ? " · compilazione registro: " + p.registro : "");
+    if (p.note && p.note.length) { var n = document.createElement("div"); n.className = "nota-piano"; n.textContent = p.note.join("\n\n"); t.appendChild(n); }
+    if (p.lavorazioni && p.lavorazioni.length) {
+      var lv = document.createElement("div"); lv.className = "lav-piano";
+      lv.innerHTML = "<b>Lavorazioni richieste</b><ul style='margin:4px 0 0;padding-left:18px'></ul>";
+      p.lavorazioni.forEach(function (l) {
+        var li = document.createElement("li");
+        li.textContent = l.quant + " × " + l.codice + " — " + l.descrizione + (l.dispositivi.length ? " → " + l.dispositivi.join("; ") : "");
+        lv.querySelector("ul").appendChild(li);
+      });
+      t.appendChild(lv);
+    }
+    box.appendChild(t);
+
+    var k = contaPiano(p);
+    var titolo = document.createElement("h2"); titolo.className = "tit-menu";
+    titolo.textContent = k.fatti >= k.tot && k.tot ? "Tutti i dispositivi sono completati" : "Dispositivi da manutenere (" + (k.tot - k.fatti) + " di " + k.tot + ")";
+    box.appendChild(titolo);
+    var fatti = [];
+    (p.sezioni || []).forEach(function (s) {
+      var daFare = s.dispositivi.filter(function (d) { if (!d.attivita.length) return false; if (dispCompletato(d)) { fatti.push([s, d]); return false; } return true; });
+      var senza = s.dispositivi.filter(function (d) { return !d.attivita.length; }).length;
+      if (!daFare.length && !senza) return;
+      var g = document.createElement("div"); g.className = "gruppo-disp";
+      g.innerHTML = "<span class='sg'></span><span></span>";
+      g.children[0].textContent = s.sigla; g.children[1].textContent = (s.descrizione || s.sigla) + " · contratto " + s.contratto;
+      box.appendChild(g);
+      daFare.forEach(function (d) { box.appendChild(bottoneDisp(s, d)); });
+      if (senza) {
+        var av = document.createElement("div"); av.className = "avviso attesa";
+        av.textContent = senza + (senza === 1 ? " dispositivo" : " dispositivi") + " senza check list collegata: segui le indicazioni dell'ufficio.";
+        box.appendChild(av);
+      }
+    });
+    if (fatti.length) {
+      var det = document.createElement("details"); det.className = "completati";
+      var sm = document.createElement("summary"); sm.textContent = "Completati (" + fatti.length + ")"; det.appendChild(sm);
+      fatti.forEach(function (x) { det.appendChild(bottoneDisp(x[0], x[1])); });
+      box.appendChild(det);
+    }
+    var agg = document.createElement("button"); agg.type = "button"; agg.className = "link"; agg.textContent = "Aggiorna il piano dall'ufficio";
+    agg.style.marginBottom = "18px";
+    agg.addEventListener("click", function () {
+      scaricaPiani().then(function () { disegnaVisita(); }).catch(function () { alert("Nessun collegamento con l'ufficio."); });
+    });
+    box.appendChild(agg);
+  }
+  function interventoDi(dev, listaId) {
+    return (stato.visita.interventi || []).filter(function (it) {
+      return it.pianoRef && it.pianoRef.dispositivo === dev.id && it.listaId === listaId;
+    })[0] || null;
+  }
+  function bottoneDisp(s, d) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "disp" + (dispCompletato(d) ? " fatto" : "");
+    var ic = document.createElement("span"); ic.className = "ico-piccola"; ic.innerHTML = icona(iconaLista(s.listaId || ""));
+    var info = document.createElement("div"); info.className = "info";
+    var t = document.createElement("div"); t.className = "tit"; t.textContent = nomeDispositivo(d);
+    var sb = document.createElement("div"); sb.className = "sub"; sb.textContent = riassuntoDisp(d);
+    info.appendChild(t); info.appendChild(sb);
+    d.attivita.forEach(function (a) {
+      var ch = document.createElement("span");
+      var it = interventoDi(d, a.listaId);
+      ch.className = "chip-att" + (a.stato === "fatto" ? " fatto" : it ? " corso" : "");
+      ch.textContent = nomeBreveLista(a.listaId) + (it && a.stato !== "fatto" ? " · in corso" : "");
+      info.appendChild(ch);
+    });
+    b.appendChild(ic); b.appendChild(info);
+    b.addEventListener("click", function () { apriDispositivo(s.key, d.id); });
+    return b;
+  }
+
+  // ---------- scheda del dispositivo ----------
+  function trovaDisp(p, sezKey, devId) {
+    var out = null;
+    (p.sezioni || []).forEach(function (s) { if (s.key === sezKey) s.dispositivi.forEach(function (d) { if (d.id === devId) out = { s: s, d: d }; }); });
+    return out;
+  }
+  function proposteDi(p, devId) {
+    var m = {};
+    (p.modifiche_in_attesa || []).concat(p.modifiche_locali || []).forEach(function (x) { if (x.dispositivo === devId) m[x.campo] = x.nuovo; });
+    return m;
+  }
+  function campiDi(s, d) {
+    var cs = (s.colonne || Object.keys(d.campi)).filter(function (c) { return c !== "N."; });
+    if (cs.indexOf("Note") < 0) cs = cs.concat(["Note"]);
+    return cs;
+  }
+  function valoreCampo(d, c) { return c === "Note" ? (d.note || "") : (d.campi[c] || ""); }
+
+  function apriDispositivo(sezKey, devId) {
+    var p = pianoCorrente(); if (!p) return;
+    var x = trovaDisp(p, sezKey, devId); if (!x) return;
+    stato.disp = { sezKey: sezKey, devId: devId };
+    el("disp-sezione").textContent = x.s.sigla + " · " + (x.s.descrizione || "") + " · contratto " + x.s.contratto;
+    el("disp-nome").textContent = nomeDispositivo(x.d);
+    el("disp-cliente").textContent = p.luogo;
+    var box = el("disp-attivita"); box.innerHTML = "";
+    if (!x.d.attivita.length) box.innerHTML = "<div class='avviso attesa'>Nessuna check list collegata a questo dispositivo.</div>";
+    x.d.attivita.forEach(function (a) {
+      var it = interventoDi(x.d, a.listaId), l = trovaLista(a.listaId);
+      var b = document.createElement("button"); b.type = "button"; b.className = "att-btn" + (a.stato === "fatto" ? " fatto" : "");
+      var ic = document.createElement("span"); ic.className = "ico-piccola"; ic.innerHTML = icona(iconaLista(a.listaId));
+      var info = document.createElement("div"); info.className = "info";
+      var t = document.createElement("div"); t.className = "tit"; t.textContent = l ? l.nome : a.listaId;
+      var sb = document.createElement("div"); sb.className = "sub";
+      if (a.stato === "fatto") sb.textContent = "Completata" + (a.documento ? " · doc. " + a.documento : "");
+      else if (it) sb.textContent = "In corso: " + it.risposte.filter(function (r) { return r.e; }).length + " di " + it.risposte.length + " voci · tocca per riprendere";
+      else sb.textContent = (l ? l.voci.length + " punti di controllo" : "") + (a.motivo && a.motivo !== "periodico" ? " · richiesta: " + a.motivo : "") + " · tocca per iniziare";
+      info.appendChild(t); info.appendChild(sb);
+      b.appendChild(ic); b.appendChild(info);
+      b.addEventListener("click", function () {
+        if (a.stato === "fatto" && !it) { alert("Check list già completata e inviata all'ufficio."); return; }
+        avviaAttivita(p, x.s, x.d, a);
+      });
+      box.appendChild(b);
+    });
+    var prop = proposteDi(p, devId);
+    var dl = el("disp-dati"); dl.innerHTML = "";
+    campiDi(x.s, x.d).forEach(function (c) {
+      var v = valoreCampo(x.d, c);
+      if (!v && prop[c] === undefined) return;
+      var a = document.createElement("dt"); a.textContent = c;
+      var b2 = document.createElement("dd"); b2.textContent = v || "—";
+      if (prop[c] !== undefined) { var at = document.createElement("span"); at.className = "attesa"; at.textContent = "proposto: " + (prop[c] || "(vuoto)") + " · in attesa di approvazione"; b2.appendChild(at); }
+      dl.appendChild(a); dl.appendChild(b2);
+    });
+    var nAtt = Object.keys(prop).length;
+    el("disp-attesa").classList.toggle("nascosto", !nAtt);
+    el("disp-attesa").textContent = nAtt ? nAtt + (nAtt === 1 ? " modifica in attesa" : " modifiche in attesa") + " di approvazione dell'ufficio." : "";
+    avanzamento(0);
+    mostra("s-dispositivo");
+  }
+
+  function avviaAttivita(p, s, d, a) {
+    var it = interventoDi(d, a.listaId);
+    if (it) { apriIntervento(it.id); return; }
+    var l = trovaLista(a.listaId);
+    if (!l) { alert("Check list non disponibile in questa versione della app: aggiorna la app."); return; }
+    it = {
+      id: idCasuale(), documento: numeroDocumento(), listaId: l.id, identificativo: nomeDispositivo(d),
+      creato_il: new Date().toISOString(), stato: "compilazione", indice: 0,
+      risposte: l.voci.map(function () { return { e: "", nota: "", rnc: false }; }),
+      noteGenerali: "", firme: {}, pianoRef: { id: p.id, dispositivo: d.id, sezione: s.key, lista: l.id }
+    };
+    stato.visita.interventi.push(it);
+    salvaVisita();
+    stato.it = it; stato.lista = l; stato.daDocumento = false;
+    mostraVoce();
+  }
+
+  /** a PDF creato: il dispositivo viene depennato anche senza linea */
+  function segnaFattoNelPiano(it) {
+    if (!it.pianoRef) return;
+    var p = trovaPiano(it.pianoRef.id); if (!p) return;
+    ogniDispositivo(p, function (d) {
+      if (d.id !== it.pianoRef.dispositivo) return;
+      d.attivita.forEach(function (a) {
+        if (a.listaId === it.pianoRef.lista) { a.stato = "fatto"; a.documento = it.documento; a.fatto_il = it.chiuso_il; }
+      });
+    });
+    salvaPiano(p);
+  }
+
+  // ---------- proposta di modifica dei dati ----------
+  function apriModifica() {
+    var p = pianoCorrente(), x = p && stato.disp && trovaDisp(p, stato.disp.sezKey, stato.disp.devId);
+    if (!x) return;
+    el("mod-nome").textContent = nomeDispositivo(x.d) + " — " + p.cliente.nome;
+    var box = el("mod-campi"); box.innerHTML = "";
+    var prop = proposteDi(p, x.d.id);
+    campiDi(x.s, x.d).forEach(function (c, i) {
+      var w = document.createElement("div"); w.className = "campo-mod";
+      var lab = document.createElement("label"); lab.textContent = c; lab.htmlFor = "mod-" + i;
+      var inp = document.createElement(c === "Note" ? "textarea" : "input");
+      if (c !== "Note") inp.type = "text";
+      inp.id = "mod-" + i; inp.setAttribute("data-campo", c);
+      inp.value = prop[c] !== undefined ? prop[c] : valoreCampo(x.d, c);
+      inp.setAttribute("data-prima", valoreCampo(x.d, c));
+      w.appendChild(lab); w.appendChild(inp);
+      if (prop[c] !== undefined) { var pr = document.createElement("div"); pr.className = "prima"; pr.textContent = "Valore attuale: " + (valoreCampo(x.d, c) || "(vuoto)") + " · modifica già in attesa"; w.appendChild(pr); }
+      box.appendChild(w);
+    });
+    mostra("s-modifica");
+  }
+  function proponiModifiche() {
+    var p = pianoCorrente(), x = p && stato.disp && trovaDisp(p, stato.disp.sezKey, stato.disp.devId);
+    if (!x) return;
+    var prop = proposteDi(p, x.d.id), mod = [];
+    Array.prototype.forEach.call(el("mod-campi").querySelectorAll("[data-campo]"), function (inp) {
+      var c = inp.getAttribute("data-campo"), prima = inp.getAttribute("data-prima"), nuovo = inp.value.trim();
+      var riferimento = prop[c] !== undefined ? prop[c] : prima;
+      if (nuovo !== String(riferimento).trim()) mod.push({ campo: c, vecchio: prima, nuovo: nuovo });
+    });
+    if (!mod.length) { alert("Non hai cambiato nessun dato."); return; }
+    var riepilogo = mod.map(function (m) { return m.campo + ": " + (m.vecchio || "(vuoto)") + " → " + (m.nuovo || "(vuoto)"); }).join("\n");
+    if (!confirm("Proporre all'ufficio queste modifiche?\n\n" + riepilogo + "\n\nI dati cambiano solo dopo l'approvazione dell'ufficio.")) return;
+    var uuid = idCasuale();
+    var pacco = { codice: CFG.CODICE_APP, azione: "modifica", uuid: uuid, tecnico: stato.tecnico, cliente: p.cliente.nome,
+      piano: { id: p.id, dispositivo: x.d.id }, dispositivo_nome: x.s.sigla + " " + nomeDispositivo(x.d), modifiche: mod };
+    var c = coda(); c.push(pacco);
+    if (!scrivi(CHIAVI.coda, c)) { alert("Memoria piena: modifica non salvata."); return; }
+    p.modifiche_locali = (p.modifiche_locali || []).concat(mod.map(function (m) { return { uuid: uuid, dispositivo: x.d.id, campo: m.campo, nuovo: m.nuovo }; }));
+    salvaPiano(p);
+    aggiornaAvvisoCoda();
+    svuotaCoda();
+    apriDispositivo(stato.disp.sezKey, stato.disp.devId);
+  }
+
   // ---------- impostazioni ----------
   var tornaDa = "s-home";
   function apriImpostazioni() {
@@ -733,19 +1135,23 @@
   el("btn-registra").addEventListener("click", function () {
     if (!registraTecnico(el("campo-nome").value)) return;
     preparaHome();
-    scaricaClienti().then(function () {
+    Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]).then(function () {
       if (!el("s-home").classList.contains("nascosto") && !el("campo-cliente").value) preparaHome();
-    }).catch(function () {});
+    });
   });
   el("campo-nome").addEventListener("keydown", function (ev) { if (ev.key === "Enter") el("btn-registra").click(); });
   el("campo-cliente").addEventListener("change", aggiornaCampoCliente);
   el("btn-apri-visita").addEventListener("click", apriVisita);
-  el("btn-nuovo-intervento").addEventListener("click", preparaNuovo);
   el("btn-chiudi-visita").addEventListener("click", chiudiVisita);
   el("btn-modifica-visita").addEventListener("click", function () { preparaHome(true); });
-  el("campo-tipo").addEventListener("change", aggiornaAiutoTipo);
   el("btn-inizia").addEventListener("click", iniziaIntervento);
-  el("btn-annulla-nuovo").addEventListener("click", disegnaVisita);
+  el("btn-torna-sezione").addEventListener("click", function () {
+    var m = stato.nuovaLista && vocePerLista(stato.nuovaLista.id);
+    if (m) apriSezione(m); else tornaAlMenu();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".torna-menu, .torna-menu-grande"), function (b) {
+    b.addEventListener("click", tornaAlMenu);
+  });
 
   Array.prototype.forEach.call(document.querySelectorAll(".scelta"), function (b) {
     b.addEventListener("click", function () { scegli(b.getAttribute("data-e")); });
@@ -759,7 +1165,6 @@
     if (stato.it.indice > 0) { stato.daDocumento = false; stato.it.indice--; mostraVoce(); }
   });
   el("btn-al-documento").addEventListener("click", function () { stato.daDocumento = false; mostraDocumento(); });
-  el("btn-alla-visita").addEventListener("click", function () { salvaVisita(); disegnaVisita(); });
   el("btn-elimina-intervento").addEventListener("click", function () {
     if (!stato.it || stato.it.stato === "chiuso") return;
     if (!confirm("Eliminare questo intervento? Le voci compilate andranno perse.")) return;
@@ -785,16 +1190,18 @@
   el("btn-crea-pdf").addEventListener("click", creaPdfDefinitivo);
   el("btn-scarica-pdf").addEventListener("click", scaricaPdf);
   el("btn-condividi-pdf").addEventListener("click", condividiPdf);
-  el("btn-doc-visita").addEventListener("click", function () { salvaNoteDocumento(); disegnaVisita(); });
 
+  el("btn-modifica-dati").addEventListener("click", apriModifica);
+  el("btn-proponi").addEventListener("click", proponiModifiche);
+  el("btn-annulla-mod").addEventListener("click", function () { apriDispositivo(stato.disp.sezKey, stato.disp.devId); });
   el("btn-impostazioni").addEventListener("click", apriImpostazioni);
   el("btn-chiudi-impostazioni").addEventListener("click", chiudiImpostazioni);
   el("btn-salva-nome").addEventListener("click", function () {
     if (registraTecnico(el("campo-nome-mod").value)) { alert("Nominativo aggiornato."); chiudiImpostazioni(); }
   });
   el("btn-aggiorna").addEventListener("click", function () {
-    scaricaClienti()
-      .then(function () { alert("Elenco clienti aggiornato."); chiudiImpostazioni(); })
+    Promise.all([scaricaClienti(), scaricaPiani()])
+      .then(function (r) { alert("Aggiornati: elenco clienti e piani di lavoro (" + r[1].length + " assegnati)."); chiudiImpostazioni(); })
       .catch(function () { alert("Non riesco a collegarmi all'ufficio. Controlla la linea e riprova."); });
   });
   el("btn-invia-coda").addEventListener("click", function () {
@@ -804,7 +1211,7 @@
       apriImpostazioni();
     });
   });
-  window.addEventListener("online", function () { svuotaCoda(); });
+  window.addEventListener("online", function () { svuotaCoda().then(scaricaPiani).catch(function () {}); });
   window.addEventListener("pagehide", function () { salvaNoteDocumento(); salvaVisita(); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { salvaNoteDocumento(); salvaVisita(); } });
   window.addEventListener("resize", function () {
@@ -822,7 +1229,8 @@
   if (stato.visita && Array.isArray(stato.visita.interventi)) disegnaVisita();
   else { stato.visita = null; preparaHome(); }
   svuotaCoda();
-  scaricaClienti().then(function () {
+  Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]).then(function () {
     if (!el("s-home").classList.contains("nascosto") && !el("campo-cliente").value) preparaHome();
-  }).catch(function () {});
+    else if (!el("s-visita").classList.contains("nascosto")) disegnaVisita();
+  });
 })();
