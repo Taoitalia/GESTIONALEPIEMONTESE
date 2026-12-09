@@ -253,6 +253,10 @@
   .piano-card .barra{flex:1;height:7px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
   .piano-card .barra div{height:100%;background:#8fd1a8}
 
+  .indietro-glob{flex:none;background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:650;min-height:42px}
+  .indietro-glob:active{background:rgba(255,255,255,.22)}
+  @media (max-width:420px){ .indietro-glob{padding:8px 11px;font-size:14px} .testata .icona-tonda{display:none} }
+
   /* documento */
   .foglio{background:#fff;border:1px solid #cfcac0;border-radius:6px;padding:16px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:18px}
   .foglio .az{font-size:13px;font-weight:700}
@@ -300,6 +304,7 @@
 <body>
 
 <header class="testata">
+  <button type="button" class="indietro-glob nascosto" id="btn-indietro-glob" title="Torna alla schermata precedente senza salvare">&larr; Indietro</button>
   <div class="icona-tonda" id="iniziali">—</div>
   <h1 id="intestazione">Manutenzione antincendio<small id="sottotitolo">check list di controllo</small></h1>
   <div class="barra-avanz"><div id="avanzamento" style="width:0%"></div></div>

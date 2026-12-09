@@ -543,7 +543,7 @@
     if (it.firme.cliente) FIRME.cliente.mostraImmagine(it.firme.cliente.src);
   }
   function salvaNoteDocumento() {
-    if (!stato.it || stato.it.stato === "chiuso") return;
+    if (salvaNoteDocumentoSospeso || !stato.it || stato.it.stato === "chiuso") return;
     stato.it.noteGenerali = el("campo-note-generali").value;
     salvaVisita();
   }
@@ -1173,7 +1173,7 @@
     salvaVisita(); disegnaVisita();
   });
   el("btn-conferma-nc").addEventListener("click", confermaNC);
-  el("btn-annulla-nc").addEventListener("click", mostraVoce);
+  el("btn-annulla-nc").addEventListener("click", function () { mostraVoce(); });
 
   el("campo-note-generali").addEventListener("input", function () { if (stato.it) stato.it.noteGenerali = this.value; });
   el("campo-note-generali").addEventListener("change", salvaNoteDocumento);
@@ -1191,10 +1191,10 @@
   el("btn-scarica-pdf").addEventListener("click", scaricaPdf);
   el("btn-condividi-pdf").addEventListener("click", condividiPdf);
 
-  el("btn-modifica-dati").addEventListener("click", apriModifica);
+  el("btn-modifica-dati").addEventListener("click", function () { apriModifica(); });
   el("btn-proponi").addEventListener("click", proponiModifiche);
   el("btn-annulla-mod").addEventListener("click", function () { apriDispositivo(stato.disp.sezKey, stato.disp.devId); });
-  el("btn-impostazioni").addEventListener("click", apriImpostazioni);
+  el("btn-impostazioni").addEventListener("click", function () { apriImpostazioni(); });
   el("btn-chiudi-impostazioni").addEventListener("click", chiudiImpostazioni);
   el("btn-salva-nome").addEventListener("click", function () {
     if (registraTecnico(el("campo-nome-mod").value)) { alert("Nominativo aggiornato."); chiudiImpostazioni(); }
@@ -1217,6 +1217,88 @@
   window.addEventListener("resize", function () {
     if (!el("s-documento").classList.contains("nascosto")) { FIRME.tecnico.prepara(); FIRME.cliente.prepara(); }
   });
+
+
+  // ---------- Indietro: schermata precedente senza salvare ----------
+  /* Ogni schermata mostrata viene ricordata insieme ai dati com'erano quando
+     ci si e' entrati. "Indietro" rimette quei dati (annulla cio' che e' stato
+     fatto nella schermata corrente) e riapre la schermata precedente.
+     Un PDF gia' creato non si annulla: e' gia' partito verso l'ufficio. */
+  var pila = [], tornando = false;
+  function contesto() {
+    return { itId: stato.it && stato.it.id, indice: stato.it ? stato.it.indice : null, disp: stato.disp,
+             sezione: stato.sezione, nuovaLista: stato.nuovaLista, daDocumento: stato.daDocumento };
+  }
+  function ripristinaContesto(c) {
+    stato.it = null; stato.lista = null;
+    if (c.itId && stato.visita) stato.visita.interventi.forEach(function (x) { if (x.id === c.itId) stato.it = x; });
+    if (stato.it) { stato.lista = trovaLista(stato.it.listaId); if (c.indice != null) stato.it.indice = c.indice; }
+    stato.disp = c.disp; stato.sezione = c.sezione; stato.nuovaLista = c.nuovaLista; stato.daDocumento = c.daDocumento;
+  }
+  function chiusi(v) { return v ? v.interventi.filter(function (x) { return x.stato === "chiuso"; }).length : 0; }
+  function traccia(id, fn) {
+    return function () {
+      var args = arguments, ris = fn.apply(this, args);
+      if (el(id).classList.contains("nascosto")) return ris;   // la funzione ha mostrato un'altra schermata
+      var voce = { id: id, fn: fn, args: args, ctx: contesto(), snap: stato.visita ? JSON.stringify(stato.visita) : null };
+      if (id === "s-visita" || id === "s-home") pila = [voce];   // schermate di partenza: da qui non si torna indietro
+      else if (!tornando) {
+        var ult = pila[pila.length - 1];
+        if (ult && ult.id === id && JSON.stringify(ult.ctx) === JSON.stringify(voce.ctx)) pila[pila.length - 1] = voce;
+        else { pila.push(voce); if (pila.length > 300) pila.shift(); }
+      }
+      aggiornaIndietro();
+      return ris;
+    };
+  }
+  function aggiornaIndietro() {
+    var vis = el("s-registrazione").classList.contains("nascosto") && pila.length > 1;
+    el("btn-indietro-glob").classList.toggle("nascosto", !vis);
+  }
+  function indietroSenzaSalvare() {
+    if (pila.length < 2) return;
+    salvaNoteDocumentoSospeso = true;
+    var cur = pila[pila.length - 1], prev = pila[pila.length - 2];
+    var adesso = stato.visita ? JSON.stringify(stato.visita) : null;
+    var modificato = cur.snap !== adesso;
+    if (modificato && cur.snap && chiusi(stato.visita) > chiusi(JSON.parse(cur.snap))) modificato = false;   // PDF creato: non si torna indietro sui dati
+    else if (modificato && !confirm("Tornare alla schermata precedente? Le modifiche fatte in questa schermata non verranno salvate.")) {
+      salvaNoteDocumentoSospeso = false; return;
+    }
+    pila.pop();
+    // tornando indietro dalla prima voce, un intervento appena creato e ancora vuoto si elimina
+    if (cur.id === "s-verifica" && (prev.id === "s-nuovo" || prev.id === "s-dispositivo") && stato.it &&
+        stato.it.risposte.every(function (r) { return !r.e; }) && stato.it.stato !== "chiuso") {
+      var vuoto = stato.it.id;
+      stato.visita.interventi = stato.visita.interventi.filter(function (x) { return x.id !== vuoto; });
+      scrivi(CHIAVI.visita, stato.visita);
+      modificato = false;
+    }
+    if (modificato) {
+      if (cur.snap) { stato.visita = JSON.parse(cur.snap); scrivi(CHIAVI.visita, stato.visita); }
+      else if (!cur.snap && stato.visita && !prev.snap) { stato.visita = null; togli(CHIAVI.visita); }
+    }
+    // firme disegnate e non confermate: si cancellano
+    if (cur.id === "s-documento") { stato.docAperto = null; }
+    ripristinaContesto(prev.ctx);
+    tornando = true;
+    try { prev.fn.apply(null, prev.args); } finally { tornando = false; salvaNoteDocumentoSospeso = false; }
+    // i dati della schermata precedente restano quelli di quando ci si era entrati
+    pila[pila.length - 1].snap = stato.visita ? JSON.stringify(stato.visita) : null;
+    aggiornaIndietro();
+  }
+  var salvaNoteDocumentoSospeso = false;
+  preparaHome = traccia("s-home", preparaHome);
+  disegnaVisita = traccia("s-visita", disegnaVisita);
+  apriSezione = traccia("s-sezione", apriSezione);
+  preparaNuovo = traccia("s-nuovo", preparaNuovo);
+  mostraVoce = traccia("s-verifica", mostraVoce);
+  apriNC = traccia("s-nc", apriNC);
+  mostraDocumento = traccia("s-documento", mostraDocumento);
+  apriDispositivo = traccia("s-dispositivo", apriDispositivo);
+  apriModifica = traccia("s-modifica", apriModifica);
+  apriImpostazioni = traccia("s-impostazioni", apriImpostazioni);
+  el("btn-indietro-glob").addEventListener("click", indietroSenzaSalvare);
 
   // ---------- avvio ----------
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
