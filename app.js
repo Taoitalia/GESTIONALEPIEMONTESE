@@ -9,7 +9,7 @@
   var LISTE = window.CHECKLIST || [];
   var CHIAVI = {
     tecnico: "ai.tecnico", dispositivo: "ai.dispositivo", clienti: "ai.clienti",
-    coda: "ai.coda", visita: "ai.visita", ultimaLista: "ai.ultimaLista", piani: "ai.piani"
+    coda: "ai.coda", visita: "ai.visita", ultimaLista: "ai.ultimaLista", piani: "ai.piani", visite: "ai.visite"
   };
 
   var el = function (id) { return document.getElementById(id); };
@@ -27,15 +27,19 @@
     catch (e) { return false; }
   }
   function togli(chiave) { try { localStorage.removeItem(chiave); } catch (e) {} }
+  /* piu' visite possono restare aperte (una per piano di lavoro + quelle libere):
+     "ai.visite" le contiene tutte, "ai.visita" e' quella su cui si sta lavorando */
+  function visiteAperte() { var v = leggi(CHIAVI.visite, {}); return v && typeof v === "object" ? v : {}; }
   function salvaVisita() {
     if (!stato.visita) return true;
-    var ok = scrivi(CHIAVI.visita, stato.visita);
+    var tutte = visiteAperte(); tutte[stato.visita.id] = stato.visita;
+    var ok = scrivi(CHIAVI.visite, tutte) && scrivi(CHIAVI.visita, stato.visita);
     if (!ok) alert("Memoria del dispositivo piena: invia i documenti in attesa (Impostazioni) per liberare spazio.");
     return ok;
   }
 
   // ---------- navigazione ----------
-  var SCHERMATE = ["s-registrazione", "s-home", "s-visita", "s-dispositivo", "s-modifica", "s-sezione", "s-nuovo", "s-verifica", "s-nc", "s-documento", "s-impostazioni"];
+  var SCHERMATE = ["s-registrazione", "s-home", "s-visita", "s-dispositivo", "s-modifica", "s-sezione", "s-nuovo", "s-verifica", "s-nc", "s-documento", "s-rapporto", "s-impostazioni"];
   function mostra(id) {
     SCHERMATE.forEach(function (s) { el(s).classList.toggle("nascosto", s !== id); });
     window.scrollTo(0, 0);
@@ -119,8 +123,17 @@
       .then(function () { codaInCorso = false; aggiornaAvvisoCoda(); return inviate; });
   }
   function segnaInviato(uuid) {
+    var segna = function (v) {
+      var c = false;
+      v.interventi.forEach(function (it) { if (it.id === uuid || it.rapportoId === uuid) { it.inviato = true; c = true; } });
+      (v.rapporti || []).forEach(function (r) { if (r.id === uuid) { r.inviato = true; c = true; } });
+      return c;
+    };
+    var tutte = visiteAperte(), cambiato = false;
+    Object.keys(tutte).forEach(function (k) { if (segna(tutte[k])) cambiato = true; });
+    if (cambiato) scrivi(CHIAVI.visite, tutte);
     if (!stato.visita) return;
-    stato.visita.interventi.forEach(function (it) { if (it.id === uuid) it.inviato = true; });
+    segna(stato.visita);
     salvaVisita();
     if (!el("s-visita").classList.contains("nascosto")) disegnaVisita();
   }
@@ -164,7 +177,7 @@
       sel.value = ""; el("campo-cliente-libero").value = "";
       el("campo-ubicazione").value = ""; el("campo-altri").value = "";
     }
-    el("saluto").textContent = v ? "Dati della visita" : "Ciao " + stato.tecnico.split(" ")[0];
+    el("saluto").textContent = v ? "Dati della visita" : "Nuova visita non programmata";
     el("btn-apri-visita").textContent = v ? "Salva e torna alla visita" : "Inizia la visita";
     el("data-oggi").textContent = oggi();
     aggiornaCampoCliente();
@@ -204,10 +217,11 @@
 
   // ---------- visita: elenco interventi ----------
   function statoIntervento(it, l) {
-    if (it.stato === "chiuso") return { cls: "chiuso", testo: it.inviato ? "PDF creato · inviato" : "PDF creato" };
+    if (it.stato === "chiuso") return { cls: "chiuso", testo: "Firmata · " + (it.rapporto || "") + (it.inviato ? " · inviata" : "") };
     var fatte = it.risposte.filter(function (r) { return r.e; }).length;
     if (fatte < l.voci.length) return { cls: "compilazione", testo: fatte + " di " + l.voci.length };
-    return { cls: "firma", testo: "Da firmare" };
+    if (it.stato === "completato" || it.stato === "firma") return { cls: "firma", testo: "Da firmare nel riepilogo" };
+    return { cls: "compilazione", testo: "Da confermare" };
   }
   function disegnaVisita() {
     var v = stato.visita;
@@ -235,10 +249,29 @@
       b.addEventListener("click", function () { apriIntervento(it.id); });
       cont.appendChild(b);
     });
+    // rapporti gia' firmati in questa visita
+    (v.rapporti || []).forEach(function (r) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "intervento";
+      var ic = document.createElement("span"); ic.className = "ico-piccola"; ic.innerHTML = icona("controllo"); b.appendChild(ic);
+      var info = document.createElement("div"); info.className = "info";
+      var t = document.createElement("div"); t.className = "tit"; t.textContent = "Rapporto firmato n. " + r.numero;
+      var sb = document.createElement("div"); sb.className = "sub"; sb.textContent = r.interventi.length + " check list · " + PdfChecklist.data(r.chiuso_il, true);
+      info.appendChild(t); info.appendChild(sb); b.appendChild(info);
+      var pill = document.createElement("span"); pill.className = "stato chiuso"; pill.textContent = r.inviato ? "PDF inviato" : "PDF creato"; b.appendChild(pill);
+      b.addEventListener("click", function () { apriRapporto(r.id); });
+      cont.appendChild(b);
+    });
     disegnaMenu();
     disegnaBloccoPiano();
+    // riepilogo da firmare: un solo documento per tutte le check list completate
+    var pronte = daFirmare().length;
+    var inCorso = v.interventi.filter(function (it) { return it.stato !== "chiuso" && it.stato !== "completato" && it.stato !== "firma"; }).length;
+    el("box-riepilogo").classList.toggle("nascosto", !pronte);
+    el("btn-riepilogo").textContent = "Riepilogo e firme (" + pronte + (pronte === 1 ? " check list)" : " check list)");
+    el("aiuto-riepilogo").textContent = "Tecnico e cliente firmano una sola volta, alla fine, per tutte le check list." +
+      (inCorso ? " " + inCorso + (inCorso === 1 ? " check list non ancora completata non sarà inclusa." : " check list non ancora completate non saranno incluse.") : "");
     var aperti = v.interventi.filter(function (it) { return it.stato !== "chiuso"; }).length;
-    el("btn-chiudi-visita").textContent = aperti ? "Chiudi la visita (" + aperti + " da completare)" : "Chiudi la visita";
+    el("btn-chiudi-visita").textContent = aperti ? "Chiudi la visita (" + aperti + " non firmate)" : "Chiudi la visita";
     stato.it = null; stato.lista = null;
     aggiornaAvvisoCoda();
     avanzamento(0);
@@ -248,9 +281,10 @@
   function chiudiVisita() {
     var aperti = stato.visita.interventi.filter(function (it) { return it.stato !== "chiuso"; });
     var msg = aperti.length
-      ? "Ci sono " + aperti.length + " interventi senza PDF: chiudendo la visita verranno eliminati. Continuare?"
+      ? "Ci sono " + aperti.length + " check list non firmate nel riepilogo: chiudendo la visita verranno eliminate. Continuare?"
       : "Chiudere la visita? I PDF creati sono già stati inviati o sono in coda di invio.";
     if (!confirm(msg)) return;
+    var tutte = visiteAperte(); delete tutte[stato.visita.id]; scrivi(CHIAVI.visite, tutte);
     stato.visita = null;
     togli(CHIAVI.visita);
     svuotaCoda().then(scaricaPiani).then(function () { if (!stato.visita && !el("s-home").classList.contains("nascosto")) preparaHome(); }).catch(function () {});
@@ -470,7 +504,7 @@
     vaiAvanti();
   }
 
-  // ---------- documento: check list compilata, firme in fondo, PDF ----------
+  // ---------- documento: una check list compilata (le firme sono solo nel riepilogo) ----------
   function conteggi(it) {
     var k = { C: 0, NA: 0, NE: 0, NC: 0, RNC: 0 };
     it.risposte.forEach(function (r) { if (k[r.e] !== undefined) k[r.e]++; if (r.e === "NC" && r.rnc) k.RNC++; });
@@ -481,14 +515,22 @@
     var b = document.createElement("dd"); b.textContent = v;
     dl.appendChild(a); dl.appendChild(b);
   }
+  /** una check list entra in un riepilogo in corso di firma: da quel momento non si modifica */
+  function inRiepilogoFirmato(it) {
+    var r = stato.visita && stato.visita.rapporto;
+    return !!(r && r.interventi && r.interventi.indexOf(it.id) > -1);
+  }
   function mostraDocumento() {
     var v = stato.visita, it = stato.it, l = stato.lista;
-    var chiuso = it.stato === "chiuso";
-    var firmato = !!(it.firme.tecnico && it.firme.tecnico.src);
-    if (!chiuso) it.stato = "firma";
-    salvaVisita();
+    if (it.stato === "firma") it.stato = "completato";        // versioni precedenti della app
+    var chiuso = it.stato === "chiuso", bloccato = inRiepilogoFirmato(it);
+    var modificabile = !chiuso && !bloccato;
 
-    el("banner-chiuso").classList.toggle("nascosto", !chiuso);
+    var banner = el("banner-chiuso");
+    banner.classList.toggle("nascosto", !(chiuso || bloccato || it.stato === "completato"));
+    banner.textContent = chiuso ? "Check list firmata nel rapporto n. " + it.rapporto + ": non più modificabile."
+      : bloccato ? "Check list inclusa nel riepilogo già firmato dal tecnico. Per correggerla usa «Rifai le firme» nel riepilogo."
+      : "Check list confermata. La firmerai insieme alle altre nel riepilogo della visita.";
     el("doc-azienda").textContent = CFG.NOME_AZIENDA || "";
     el("doc-modulo").textContent = l.modulo + " · v." + l.versione;
     el("doc-nome").textContent = l.nome + (l.norma ? " — rif. " + l.norma : "");
@@ -501,11 +543,7 @@
 
     var k = conteggi(it);
     el("k-c").textContent = k.C; el("k-na").textContent = k.NA; el("k-ne").textContent = k.NE; el("k-nc").textContent = k.NC;
-
-    var modificabile = !chiuso && !firmato;
-    el("aiuto-tocca").textContent = chiuso ? "" : (firmato
-      ? "Le voci non si possono più cambiare dopo la firma. Per correggere usa «Rifai le firme»."
-      : "Tocca una voce per correggerla.");
+    el("aiuto-tocca").textContent = modificabile ? "Tocca una voce per correggerla." : "";
     var corpo = el("doc-voci"); corpo.innerHTML = "";
     it.risposte.forEach(function (r, i) {
       var tr = document.createElement("tr");
@@ -524,33 +562,132 @@
       });
       corpo.appendChild(tr);
     });
-
     el("campo-note-generali").value = it.noteGenerali || "";
     el("campo-note-generali").disabled = !modificabile;
-    el("nome-tecnico-firma").textContent = v.tecnico;
-    el("doc-data-firme").textContent = PdfChecklist.data(it.firme.data_verifica || new Date().toISOString());
-    if (stato.docAperto !== it.id) {
-      // cambio di intervento: riquadri firma puliti
-      stato.docAperto = it.id;
-      FIRME.tecnico.cancella(); FIRME.cliente.cancella();
-      el("campo-firmatario").value = it.firme.firmatario || "";
-    }
-    aggiornaFirme();
+    var daConfermare = modificabile && it.stato !== "completato";
+    el("btn-conferma-checklist").classList.toggle("nascosto", !daConfermare);
+    el("aiuto-conferma").classList.toggle("nascosto", !daConfermare);
+    el("btn-apri-rapporto-doc").classList.toggle("nascosto", !chiuso);
+    salvaVisita();
     avanzamento(100);
     mostra("s-documento");
-    FIRME.tecnico.prepara(); FIRME.cliente.prepara();
-    if (it.firme.tecnico) FIRME.tecnico.mostraImmagine(it.firme.tecnico.src);
-    if (it.firme.cliente) FIRME.cliente.mostraImmagine(it.firme.cliente.src);
   }
   function salvaNoteDocumento() {
     if (salvaNoteDocumentoSospeso || !stato.it || stato.it.stato === "chiuso") return;
-    stato.it.noteGenerali = el("campo-note-generali").value;
+    if (!el("s-documento").classList.contains("nascosto")) stato.it.noteGenerali = el("campo-note-generali").value;
+    if (!el("s-rapporto").classList.contains("nascosto") && stato.visita && stato.visita.rapporto) stato.visita.rapporto.note = el("campo-note-rapporto").value;
     salvaVisita();
+  }
+  function confermaChecklist() {
+    var it = stato.it;
+    it.noteGenerali = el("campo-note-generali").value;
+    it.stato = "completato";
+    it.completato_il = new Date().toISOString();
+    salvaVisita();
+    segnaFattoNelPiano(it);            // il dispositivo viene depennato subito
+    disegnaVisita();
+  }
+
+  // ---------- riepilogo della visita: unico documento da firmare ----------
+  function daFirmare() {
+    var r = stato.visita.rapporto;
+    if (r && r.interventi && r.interventi.length) {
+      return r.interventi.map(function (id) { return stato.visita.interventi.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    }
+    return stato.visita.interventi.filter(function (it) {
+      if (it.stato === "firma") it.stato = "completato";
+      return it.stato === "completato";
+    });
+  }
+  function numeroRapporto() {
+    var d = new Date(), p = function (n) { return ("0" + n).slice(-2); };
+    return "R" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  }
+  function rapportoInVista() {
+    var v = stato.visita;
+    if (stato.rapportoVisto) return (v.rapporti || []).filter(function (r) { return r.id === stato.rapportoVisto; })[0] || null;
+    return v.rapporto || null;
+  }
+  function apriRapporto(idChiuso) {
+    var v = stato.visita;
+    stato.rapportoVisto = idChiuso || null;
+    if (!idChiuso) {
+      if (!daFirmare().length) { alert("Nessuna check list completata da firmare."); return; }
+      if (!v.rapporto) v.rapporto = { id: idCasuale(), numero: numeroRapporto(), creato_il: new Date().toISOString(), firme: {}, note: "", interventi: [] };
+      salvaVisita();
+    }
+    mostraRapporto();
+  }
+  function mostraRapporto() {
+    var v = stato.visita, r = rapportoInVista();
+    if (!r) { disegnaVisita(); return; }
+    var chiuso = !!r.chiuso_il;
+    var lista = chiuso ? r.interventi.map(function (id) { return v.interventi.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean) : daFirmare();
+    var vv = r.visita_al_pdf || v;
+    el("banner-rapporto").classList.toggle("nascosto", !chiuso);
+    el("banner-rapporto").textContent = chiuso ? "Rapporto firmato e chiuso il " + PdfChecklist.data(r.chiuso_il, true) + ": non più modificabile." : "";
+    el("rap-azienda").textContent = CFG.NOME_AZIENDA || "";
+    el("rap-numero").textContent = "Rapporto n. " + r.numero;
+    var dl = el("rap-dati"); dl.innerHTML = "";
+    dt(dl, "Cliente", vv.cliente);
+    if (vv.ubicazione) dt(dl, "Luogo", vv.ubicazione);
+    if (vv.contratti && vv.contratti.length) dt(dl, "Contratto", vv.contratti.join(", "));
+    dt(dl, "Tecnici", vv.tecnico + (vv.altri ? ", " + vv.altri : ""));
+    dt(dl, "Check list", String(lista.length));
+
+    var tot = { C: 0, NA: 0, NE: 0, NC: 0 }, corpo = el("rap-righe"), corpoNc = el("rap-nc");
+    corpo.innerHTML = ""; corpoNc.innerHTML = "";
+    lista.forEach(function (it, i) {
+      var l = trovaLista(it.listaId), k = conteggi(it);
+      tot.C += k.C; tot.NA += k.NA; tot.NE += k.NE; tot.NC += k.NC;
+      var tr = document.createElement("tr"); if (k.NC - k.RNC > 0) tr.className = "nc";
+      tr.className += " tocca";
+      var tn = document.createElement("td"); tn.className = "n"; tn.textContent = i + 1;
+      var tv = document.createElement("td");
+      var t1 = document.createElement("div"); t1.textContent = l ? l.nome : it.listaId; t1.style.fontWeight = "600";
+      var t2 = document.createElement("div"); t2.className = "aiuto"; t2.style.margin = "0";
+      t2.textContent = (it.identificativo ? it.identificativo + " · " : "") + "C " + k.C + " · NA " + k.NA + " · NE " + k.NE + " · NC " + k.NC;
+      tv.appendChild(t1); tv.appendChild(t2);
+      var te = document.createElement("td"); te.className = "e";
+      var pill = document.createElement("span");
+      pill.className = "pillola " + (k.NC - k.RNC > 0 ? "NC" : "C"); pill.textContent = k.NC - k.RNC > 0 ? "NC" : "OK";
+      te.appendChild(pill);
+      tr.appendChild(tn); tr.appendChild(tv); tr.appendChild(te);
+      tr.addEventListener("click", function () { salvaNoteDocumento(); stato.it = it; stato.lista = l; mostraDocumento(); });
+      corpo.appendChild(tr);
+      it.risposte.forEach(function (ri, j) {
+        if (ri.e !== "NC") return;
+        var trn = document.createElement("tr");
+        var c1 = document.createElement("td"); c1.className = "n"; c1.textContent = i + 1;
+        var c2 = document.createElement("td");
+        c2.textContent = (l ? l.voci[j].split(" — ")[0] : "Voce " + (j + 1));
+        var nn = document.createElement("div"); nn.className = "nota"; nn.textContent = (ri.nota || "") + (ri.rnc ? " — risolta (RNC)" : ""); c2.appendChild(nn);
+        trn.appendChild(c1); trn.appendChild(c2); corpoNc.appendChild(trn);
+      });
+    });
+    el("rk-c").textContent = tot.C; el("rk-na").textContent = tot.NA; el("rk-ne").textContent = tot.NE; el("rk-nc").textContent = tot.NC;
+    el("rap-nc-box").classList.toggle("nascosto", !corpoNc.children.length);
+    el("campo-note-rapporto").value = r.note || "";
+    el("campo-note-rapporto").disabled = chiuso;
+    el("nome-tecnico-firma").textContent = vv.tecnico;
+    el("doc-data-firme").textContent = PdfChecklist.data((r.firme && r.firme.data_verifica) || new Date().toISOString());
+    if (stato.docAperto !== r.id) {
+      stato.docAperto = r.id;
+      FIRME.tecnico.cancella(); FIRME.cliente.cancella();
+      el("campo-firmatario").value = r.firme.firmatario || "";
+    }
+    aggiornaFirme();
+    avanzamento(100);
+    mostra("s-rapporto");
+    FIRME.tecnico.prepara(); FIRME.cliente.prepara();
+    if (r.firme.tecnico) FIRME.tecnico.mostraImmagine(r.firme.tecnico.src);
+    if (r.firme.cliente) FIRME.cliente.mostraImmagine(r.firme.cliente.src);
   }
 
   /* stato dei due riquadri: prima il tecnico, poi il cliente, poi il PDF */
   function aggiornaFirme() {
-    var it = stato.it, f = it.firme, chiuso = it.stato === "chiuso";
+    var r = rapportoInVista(); if (!r) return;
+    var f = r.firme, chiuso = !!r.chiuso_il;
     var tecOk = !!(f.tecnico && f.tecnico.src);
     var cliOk = tecOk && (f.cliente_assente || !!(f.cliente && f.cliente.src));
 
@@ -579,28 +716,30 @@
     el("btn-crea-pdf").classList.toggle("nascosto", chiuso);
     el("aiuto-pdf").classList.toggle("nascosto", chiuso);
     el("aiuto-pdf").textContent = cliOk
-      ? "Dopo la creazione il documento non si può più modificare."
-      : "Disponibile dopo la firma del tecnico e del cliente. Dopo la creazione il documento non si può più modificare.";
+      ? "Il PDF conterrà questo riepilogo firmato e, a seguire, tutte le check list. Dopo la creazione non si potrà più modificare."
+      : "Firma prima il tecnico responsabile, poi il cliente. Le firme valgono per tutte le check list del riepilogo.";
     el("box-pdf").classList.toggle("nascosto", !chiuso);
     if (chiuso) {
-      el("testo-pdf").textContent = "Creato il " + PdfChecklist.data(it.chiuso_il, true) + ". " +
-        (it.inviato ? "Inviato all'ufficio." : configurata() ? "In invio all'ufficio (parte da solo appena c'è linea)." : "Salvato sul dispositivo.");
+      el("testo-pdf").textContent = "Creato il " + PdfChecklist.data(r.chiuso_il, true) + ". " +
+        (r.inviato ? "Inviato all'ufficio." : configurata() ? "In invio all'ufficio (parte da solo appena c'è linea)." : "Salvato sul dispositivo.");
       el("btn-condividi-pdf").classList.toggle("nascosto", !puoCondividere());
     }
   }
 
   function confermaFirmaTecnico() {
+    var r = rapportoInVista();
     if (FIRME.tecnico.vuota()) { alert("Il tecnico responsabile deve firmare nel riquadro."); return; }
-    salvaNoteDocumento();
+    r.note = el("campo-note-rapporto").value;
     var adesso = new Date().toISOString();
-    stato.it.firme.tecnico = FIRME.tecnico.immagine(adesso);
-    stato.it.firme.data_verifica = adesso;
+    r.firme.tecnico = FIRME.tecnico.immagine(adesso);
+    r.firme.data_verifica = adesso;
+    r.interventi = daFirmare().map(function (x) { return x.id; });   // da qui le check list del riepilogo sono bloccate
     salvaVisita();
-    mostraDocumento();
+    mostraRapporto();
     setTimeout(function () { el("blocco-cliente").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
   }
   function confermaFirmaCliente() {
-    var f = stato.it.firme;
+    var f = rapportoInVista().firme;
     if (el("spunta-no-cliente").checked) {
       if (!confirm("Confermi che il cliente non è presente per la firma? Sul PDF resterà scritto.")) return;
       f.cliente_assente = true; f.cliente = null; f.firmatario = "";
@@ -616,71 +755,89 @@
     setTimeout(function () { el("btn-crea-pdf").scrollIntoView({ behavior: "smooth", block: "center" }); }, 150);
   }
   function rifaiFirme() {
-    if (!confirm("Cancellare le firme del tecnico e del cliente? Potrai correggere le voci e firmare di nuovo.")) return;
-    stato.it.firme = {};
+    if (!confirm("Cancellare le firme del tecnico e del cliente? Potrai correggere le check list e firmare di nuovo.")) return;
+    var r = rapportoInVista();
+    r.firme = {}; r.interventi = [];
     stato.docAperto = null;
     FIRME.tecnico.cancella(); FIRME.cliente.cancella();
     el("campo-firmatario").value = "";
     salvaVisita();
-    mostraDocumento();
+    mostraRapporto();
   }
 
-  // ---------- PDF ----------
-  function datiPdf() {
-    // un documento chiuso usa i dati della visita "congelati" al momento della chiusura
-    var v = stato.it.visita_al_pdf || stato.visita;
-    return { azienda: stato.it.azienda_al_pdf || CFG.NOME_AZIENDA || "", visita: v, intervento: stato.it, lista: stato.lista };
+  // ---------- PDF unico: riepilogo firmato + tutte le check list ----------
+  function datiRapporto(r) {
+    var v = stato.visita;
+    return {
+      azienda: r.azienda_al_pdf || CFG.NOME_AZIENDA || "",
+      visita: r.visita_al_pdf || v, rapporto: r,
+      voci: r.interventi.map(function (id) {
+        var it = v.interventi.filter(function (x) { return x.id === id; })[0];
+        return it ? { intervento: it, lista: trovaLista(it.listaId) } : null;
+      }).filter(function (x) { return x && x.lista; })
+    };
   }
   function blobInBase64(blob) {
     return new Promise(function (ok, ko) {
-      var r = new FileReader();
-      r.onload = function () { ok(String(r.result).split(",")[1]); };
-      r.onerror = ko;
-      r.readAsDataURL(blob);
+      var rd = new FileReader();
+      rd.onload = function () { ok(String(rd.result).split(",")[1]); };
+      rd.onerror = ko;
+      rd.readAsDataURL(blob);
     });
   }
   function creaPdfDefinitivo() {
-    var it = stato.it;
-    if (!confirm("Creare il PDF definitivo? Dopo non sarà più possibile modificare voci, note e firme.")) return;
+    var v = stato.visita, r = v.rapporto;
+    if (!r) return;
+    if (!confirm("Creare il PDF definitivo? Conterrà il riepilogo firmato e " + r.interventi.length +
+        (r.interventi.length === 1 ? " check list" : " check list") + ". Dopo non sarà più possibile modificarli.")) return;
     var bottone = el("btn-crea-pdf");
     bottone.disabled = true; bottone.textContent = "Creazione PDF…";
     var blob;
+    r.note = el("campo-note-rapporto").value;
     try {
-      it.chiuso_il = new Date().toISOString();
-      it.visita_al_pdf = { cliente: stato.visita.cliente, ubicazione: stato.visita.ubicazione, altri: stato.visita.altri, tecnico: stato.visita.tecnico,
-                           contratti: stato.visita.contratti || [] };
-      it.azienda_al_pdf = CFG.NOME_AZIENDA || "";
-      blob = PdfChecklist.crea(datiPdf());
+      r.chiuso_il = new Date().toISOString();
+      r.visita_al_pdf = { cliente: v.cliente, ubicazione: v.ubicazione, altri: v.altri, tecnico: v.tecnico, contratti: v.contratti || [] };
+      r.azienda_al_pdf = CFG.NOME_AZIENDA || "";
+      blob = PdfChecklist.creaRapporto(datiRapporto(r));
     } catch (e) {
-      it.chiuso_il = null; it.visita_al_pdf = null;
+      r.chiuso_il = null; r.visita_al_pdf = null;
       bottone.disabled = false; bottone.textContent = "Crea PDF definitivo";
       alert("Non sono riuscito a creare il PDF: " + e.message);
       return;
     }
-    it.stato = "chiuso";
+    var dati = datiRapporto(r);
+    dati.voci.forEach(function (x) {
+      x.intervento.stato = "chiuso"; x.intervento.chiuso_il = r.chiuso_il; x.intervento.rapporto = r.numero; x.intervento.rapportoId = r.id;
+      segnaFattoNelPiano(x.intervento);
+    });
+    v.rapporti = (v.rapporti || []).concat([r]);
+    v.rapporto = null;
+    stato.rapportoVisto = r.id;
     salvaVisita();
-    segnaFattoNelPiano(it);
     bottone.textContent = "Crea PDF definitivo";
-    ultimoPdf = { id: it.id, blob: blob };
-    mostraDocumento();
+    ultimoPdf = { id: r.id, blob: blob };
+    mostraRapporto();
 
-    // invio all'ufficio con il PDF allegato
-    var v = stato.visita, l = stato.lista;
     blobInBase64(blob).then(function (b64) {
       var pacco = {
-        codice: CFG.CODICE_APP, uuid: it.id, documento: it.documento, visita_id: v.id,
+        codice: CFG.CODICE_APP, azione: "rapporto", uuid: r.id, numero: r.numero, visita_id: v.id,
         dispositivo: leggi(CHIAVI.dispositivo, ""),
-        tecnico: v.tecnico, altri_tecnici: v.altri, cliente: v.cliente, ubicazione: v.ubicazione,
-        identificativo: it.identificativo,
-        checklist: { id: l.id, codice: l.codice, nome: l.nome, modulo: l.modulo, titolo_modulo: l.titolo_modulo, norma: l.norma, versione: l.versione },
-        iniziato_il: it.creato_il, compilato_il: it.firme.data_verifica || it.chiuso_il, chiuso_il: it.chiuso_il,
-        conteggi: conteggi(it),
-        esiti: it.risposte.map(function (r, i) { return { n: i + 1, voce: l.voci[i], esito: r.e, nota: r.nota, rnc: r.e === "NC" && r.rnc }; }),
-        note_generali: (it.noteGenerali || "").trim(),
-        cliente_assente: !!it.firme.cliente_assente, firmatario_cliente: it.firme.firmatario || "",
-        pdf_nome: PdfChecklist.nomeFile(datiPdf()), pdf: b64,
-        contratti: v.contratti || [],
-        piano: it.pianoRef ? { id: it.pianoRef.id, dispositivo: it.pianoRef.dispositivo, lista: it.pianoRef.lista } : null
+        tecnico: v.tecnico, altri_tecnici: v.altri, cliente: v.cliente, ubicazione: v.ubicazione, contratti: v.contratti || [],
+        compilato_il: r.firme.data_verifica || r.chiuso_il, chiuso_il: r.chiuso_il,
+        note_generali: (r.note || "").trim(),
+        cliente_assente: !!r.firme.cliente_assente, firmatario_cliente: r.firme.firmatario || "",
+        pdf_nome: PdfChecklist.nomeFileRapporto(dati), pdf: b64,
+        checklist: dati.voci.map(function (x) {
+          var it = x.intervento, l = x.lista;
+          return {
+            uuid: it.id, documento: it.documento, identificativo: it.identificativo,
+            checklist: { id: l.id, codice: l.codice, nome: l.nome, modulo: l.modulo, titolo_modulo: l.titolo_modulo, norma: l.norma, versione: l.versione },
+            iniziato_il: it.creato_il, conteggi: conteggi(it),
+            esiti: it.risposte.map(function (ri, i) { return { n: i + 1, voce: l.voci[i], esito: ri.e, nota: ri.nota, rnc: ri.e === "NC" && ri.rnc }; }),
+            note: (it.noteGenerali || "").trim(),
+            piano: it.pianoRef ? { id: it.pianoRef.id, dispositivo: it.pianoRef.dispositivo, lista: it.pianoRef.lista } : null
+          };
+        })
       };
       var c = coda(); c.push(pacco);
       if (!scrivi(CHIAVI.coda, c)) {
@@ -689,26 +846,25 @@
       }
       aggiornaAvvisoCoda();
       return svuotaCoda().then(function () {
-        if (stato.it && stato.it.id === it.id && !el("s-documento").classList.contains("nascosto")) aggiornaFirme();
+        if (!el("s-rapporto").classList.contains("nascosto")) aggiornaFirme();
       });
     });
   }
 
   var ultimoPdf = null;
   function pdfCorrente() {
-    if (ultimoPdf && ultimoPdf.id === stato.it.id) return ultimoPdf.blob;
-    // stessi dati congelati: il PDF rigenerato e' identico nel contenuto
-    var b = PdfChecklist.crea(datiPdf());
-    ultimoPdf = { id: stato.it.id, blob: b };
+    var r = rapportoInVista();
+    if (ultimoPdf && ultimoPdf.id === r.id) return ultimoPdf.blob;
+    var b = PdfChecklist.creaRapporto(datiRapporto(r));     // stessi dati congelati
+    ultimoPdf = { id: r.id, blob: b };
     return b;
   }
   function puoCondividere() {
-    try {
-      return !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] }));
-    } catch (e) { return false; }
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] })); }
+    catch (e) { return false; }
   }
   function scaricaPdf() {
-    var blob = pdfCorrente(), nome = PdfChecklist.nomeFile(datiPdf());
+    var r = rapportoInVista(), blob = pdfCorrente(), nome = PdfChecklist.nomeFileRapporto(datiRapporto(r));
     if (window.salvaFileEsterno) { window.salvaFileEsterno(blob, nome); return; }
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
@@ -717,9 +873,8 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
   function condividiPdf() {
-    var blob = pdfCorrente(), nome = PdfChecklist.nomeFile(datiPdf());
-    var f = new File([blob], nome, { type: "application/pdf" });
-    navigator.share({ files: [f], title: nome }).catch(function () {});
+    var r = rapportoInVista(), blob = pdfCorrente(), nome = PdfChecklist.nomeFileRapporto(datiRapporto(r));
+    navigator.share({ files: [new File([blob], nome, { type: "application/pdf" })], title: nome }).catch(function () {});
   }
 
   // ---------- firma con penna digitale (o dito) ----------
@@ -833,6 +988,7 @@
             ogniDispositivo(l, function (dev) { dev.attivita.forEach(function (a) { if (a.stato === "fatto") fatte[dev.id + "|" + a.listaId] = a; }); });
             ogniDispositivo(p, function (dev) { dev.attivita.forEach(function (a, i) { var f = fatte[dev.id + "|" + a.listaId]; if (f && a.stato !== "fatto") dev.attivita[i] = f; }); });
             p.modifiche_locali = (l.modifiche_locali || []).filter(function (m) { return inCoda(m.uuid); });
+            if (l.non_eseguito) p.non_eseguito = l.non_eseguito;
           }
           return p;
         });
@@ -861,11 +1017,25 @@
   function nomeBreveLista(id) { var l = trovaLista(id); return l ? (l.sottotipo || l.nome) : id; }
 
   function disegnaPianiHome() {
-    var box = el("piani-assegnati"), lista = piani().filter(function (p) { var k = contaPiano(p); return k.fatti < k.tot || !k.tot; });
+    var box = el("piani-assegnati"), lista = piani().filter(function (p) { if (p.non_eseguito) return false; var k = contaPiano(p); return k.fatti < k.tot || !k.tot || visitaDelPiano(p.id); });
     box.innerHTML = "";
-    if (!lista.length) return;
-    var h = document.createElement("h2"); h.textContent = "Piani di lavoro assegnati"; box.appendChild(h);
-    var p0 = document.createElement("p"); p0.className = "sotto"; p0.textContent = "Inviati dall'ufficio. Tocca un piano per iniziare la visita."; box.appendChild(p0);
+    var h = document.createElement("h2"); h.textContent = "Menù principale"; box.appendChild(h);
+    var p0 = document.createElement("p"); p0.className = "sotto";
+    p0.textContent = lista.length ? "Interventi assegnati dall'ufficio. Tocca un piano per iniziare o riprendere la visita."
+                                  : "Nessun intervento assegnato dall'ufficio al momento.";
+    box.appendChild(p0);
+    // visite aperte senza piano (interventi non programmati)
+    var libere = Object.keys(visiteAperte()).map(function (k) { return visiteAperte()[k]; }).filter(function (v) { return !v.pianoId; });
+    libere.forEach(function (v) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "piano-card libera";
+      var c = document.createElement("div"); c.className = "cl"; c.textContent = v.cliente;
+      var l = document.createElement("div"); l.className = "lu"; l.textContent = "Visita in corso, non programmata" + (v.ubicazione ? " · " + v.ubicazione : "");
+      var pr = document.createElement("div"); pr.className = "pr";
+      pr.textContent = v.interventi.length + (v.interventi.length === 1 ? " intervento" : " interventi") + " · tocca per riprendere";
+      b.appendChild(c); b.appendChild(l); b.appendChild(pr);
+      b.addEventListener("click", function () { riprendiVisita(v); });
+      box.appendChild(b);
+    });
     lista.forEach(function (p) {
       var k = contaPiano(p);
       var b = document.createElement("button"); b.type = "button"; b.className = "piano-card";
@@ -875,7 +1045,7 @@
       pr.innerHTML = "<span></span><div class='barra'><div></div></div><span></span>";
       pr.children[0].textContent = "Contratto " + p.contratti.join(", ");
       pr.children[1].firstChild.style.width = (k.tot ? Math.round(k.fatti / k.tot * 100) : 0) + "%";
-      pr.children[2].textContent = k.fatti + " di " + k.tot + " dispositivi";
+      pr.children[2].textContent = k.fatti + " di " + k.tot + " dispositivi" + (visitaDelPiano(p.id) ? " · in corso" : "");
       b.appendChild(c); b.appendChild(l); b.appendChild(pr);
       b.addEventListener("click", function () { apriPiano(p.id); });
       box.appendChild(b);
@@ -883,9 +1053,29 @@
     var sep = document.createElement("div"); sep.style.cssText = "border-top:1.5px solid var(--bordo);margin:18px 0"; box.appendChild(sep);
   }
 
+  function visitaDelPiano(id) {
+    var tutte = visiteAperte();
+    for (var k in tutte) if (tutte[k].pianoId === id) return tutte[k];
+    return null;
+  }
+  function riprendiVisita(v) {
+    stato.visita = v; stato.it = null; stato.lista = null;
+    salvaVisita();
+    disegnaVisita();
+  }
+  /** torna al menu principale (interventi assegnati): la visita resta aperta e salvata */
+  function tornaAlMenuPrincipale() {
+    salvaNoteDocumento();
+    salvaVisita();
+    stato.visita = null; stato.it = null; stato.lista = null; stato.daDocumento = false;
+    togli(CHIAVI.visita);
+    preparaHome();
+  }
   function apriPiano(id) {
     var p = trovaPiano(id);
     if (!p) return;
+    var aperta = visitaDelPiano(id);
+    if (aperta) { riprendiVisita(aperta); return; }
     stato.visita = { id: idCasuale(), tecnico: stato.tecnico, aperta_il: new Date().toISOString(), interventi: [],
       cliente: p.cliente.nome, ubicazione: p.luogo, altri: "", pianoId: p.id, contratti: p.contratti };
     salvaVisita();
@@ -895,7 +1085,7 @@
   function disegnaBloccoPiano() {
     var p = pianoCorrente(), box = el("blocco-piano");
     box.classList.toggle("nascosto", !p);
-    el("tit-menu").textContent = p ? "Altri interventi" : "Menù principale";
+    el("tit-menu").textContent = p ? "Altri interventi" : "Tipi di intervento";
     el("sotto-menu").textContent = p ? "Interventi non previsti dal piano di lavoro." : "Scegli il tipo di intervento da aggiungere alla visita.";
     if (!p) return;
     box.innerHTML = "";
@@ -945,6 +1135,13 @@
       fatti.forEach(function (x) { det.appendChild(bottoneDisp(x[0], x[1])); });
       box.appendChild(det);
     }
+    // intervento che non si puo' eseguire (cliente chiuso, accesso negato...): l'ufficio lo vede in arancione
+    var ne = document.createElement("details"); ne.className = "completati non-eseguito";
+    ne.innerHTML = "<summary>Intervento non eseguibile?</summary><div class='scheda' style='margin-top:6px'>" +
+      "<label for='motivo-ne'>Motivo</label><textarea id='motivo-ne' placeholder='Es. cliente chiuso, accesso non consentito, impianto in manutenzione'></textarea>" +
+      "<button class='btn' type='button' id='btn-non-eseguito' style='background:#c2650f'>Segnala all'ufficio: non eseguito</button></div>";
+    box.appendChild(ne);
+    ne.querySelector("#btn-non-eseguito").addEventListener("click", function () { segnalaNonEseguito(p); });
     var agg = document.createElement("button"); agg.type = "button"; agg.className = "link"; agg.textContent = "Aggiorna il piano dall'ufficio";
     agg.style.marginBottom = "18px";
     agg.addEventListener("click", function () {
@@ -974,6 +1171,23 @@
     b.appendChild(ic); b.appendChild(info);
     b.addEventListener("click", function () { apriDispositivo(s.key, d.id); });
     return b;
+  }
+
+  function segnalaNonEseguito(p) {
+    var motivo = el("motivo-ne").value.trim();
+    if (motivo.length < 3) { alert("Scrivi il motivo per cui l'intervento non si può eseguire."); el("motivo-ne").focus(); return; }
+    var aperti = stato.visita.interventi.filter(function (it) { return it.stato !== "chiuso"; }).length;
+    if (!confirm("Segnalare all'ufficio che l'intervento presso " + p.cliente.nome + " non è stato eseguito?\n\nMotivo: " + motivo +
+        (aperti ? "\n\nLe " + aperti + " check list non firmate di questa visita verranno eliminate." : ""))) return;
+    var pacco = { codice: CFG.CODICE_APP, azione: "nonEseguito", uuid: idCasuale(), tecnico: stato.tecnico, piano: { id: p.id },
+                  motivo: motivo, il: new Date().toISOString() };
+    var c = coda(); c.push(pacco); scrivi(CHIAVI.coda, c);
+    p.non_eseguito = { motivo: motivo, tecnico: stato.tecnico, il: pacco.il };
+    salvaPiano(p);
+    var tutte = visiteAperte(); delete tutte[stato.visita.id]; scrivi(CHIAVI.visite, tutte);
+    stato.visita = null; togli(CHIAVI.visita);
+    svuotaCoda();
+    preparaHome();
   }
 
   // ---------- scheda del dispositivo ----------
@@ -1188,6 +1402,11 @@
     b.addEventListener("click", function () { FIRME[b.getAttribute("data-cancella")].cancella(); });
   });
   el("btn-crea-pdf").addEventListener("click", creaPdfDefinitivo);
+  el("btn-conferma-checklist").addEventListener("click", confermaChecklist);
+  el("btn-riepilogo").addEventListener("click", function () { apriRapporto(null); });
+  el("btn-apri-rapporto-doc").addEventListener("click", function () { if (stato.it && stato.it.rapportoId) apriRapporto(stato.it.rapportoId); });
+  el("campo-note-rapporto").addEventListener("input", function () { var r = stato.visita && stato.visita.rapporto; if (r && !r.chiuso_il) r.note = this.value; });
+  el("campo-note-rapporto").addEventListener("change", salvaNoteDocumento);
   el("btn-scarica-pdf").addEventListener("click", scaricaPdf);
   el("btn-condividi-pdf").addEventListener("click", condividiPdf);
 
@@ -1215,7 +1434,7 @@
   window.addEventListener("pagehide", function () { salvaNoteDocumento(); salvaVisita(); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { salvaNoteDocumento(); salvaVisita(); } });
   window.addEventListener("resize", function () {
-    if (!el("s-documento").classList.contains("nascosto")) { FIRME.tecnico.prepara(); FIRME.cliente.prepara(); }
+    if (!el("s-rapporto").classList.contains("nascosto")) { FIRME.tecnico.prepara(); FIRME.cliente.prepara(); }
   });
 
 
@@ -1227,13 +1446,13 @@
   var pila = [], tornando = false;
   function contesto() {
     return { itId: stato.it && stato.it.id, indice: stato.it ? stato.it.indice : null, disp: stato.disp,
-             sezione: stato.sezione, nuovaLista: stato.nuovaLista, daDocumento: stato.daDocumento };
+             sezione: stato.sezione, nuovaLista: stato.nuovaLista, daDocumento: stato.daDocumento, rapportoVisto: stato.rapportoVisto };
   }
   function ripristinaContesto(c) {
     stato.it = null; stato.lista = null;
     if (c.itId && stato.visita) stato.visita.interventi.forEach(function (x) { if (x.id === c.itId) stato.it = x; });
     if (stato.it) { stato.lista = trovaLista(stato.it.listaId); if (c.indice != null) stato.it.indice = c.indice; }
-    stato.disp = c.disp; stato.sezione = c.sezione; stato.nuovaLista = c.nuovaLista; stato.daDocumento = c.daDocumento;
+    stato.disp = c.disp; stato.sezione = c.sezione; stato.nuovaLista = c.nuovaLista; stato.daDocumento = c.daDocumento; stato.rapportoVisto = c.rapportoVisto;
   }
   function chiusi(v) { return v ? v.interventi.filter(function (x) { return x.stato === "chiuso"; }).length : 0; }
   function traccia(id, fn) {
@@ -1254,6 +1473,8 @@
   function aggiornaIndietro() {
     var vis = el("s-registrazione").classList.contains("nascosto") && pila.length > 1;
     el("btn-indietro-glob").classList.toggle("nascosto", !vis);
+    var inHome = !el("s-home").classList.contains("nascosto") && !stato.visita;
+    el("btn-home-glob").classList.toggle("nascosto", inHome || !el("s-registrazione").classList.contains("nascosto"));
   }
   function indietroSenzaSalvare() {
     if (pila.length < 2) return;
@@ -1271,15 +1492,15 @@
         stato.it.risposte.every(function (r) { return !r.e; }) && stato.it.stato !== "chiuso") {
       var vuoto = stato.it.id;
       stato.visita.interventi = stato.visita.interventi.filter(function (x) { return x.id !== vuoto; });
-      scrivi(CHIAVI.visita, stato.visita);
+      salvaVisita();
       modificato = false;
     }
     if (modificato) {
-      if (cur.snap) { stato.visita = JSON.parse(cur.snap); scrivi(CHIAVI.visita, stato.visita); }
+      if (cur.snap) { stato.visita = JSON.parse(cur.snap); salvaVisita(); }
       else if (!cur.snap && stato.visita && !prev.snap) { stato.visita = null; togli(CHIAVI.visita); }
     }
     // firme disegnate e non confermate: si cancellano
-    if (cur.id === "s-documento") { stato.docAperto = null; }
+    if (cur.id === "s-rapporto") { stato.docAperto = null; }
     ripristinaContesto(prev.ctx);
     tornando = true;
     try { prev.fn.apply(null, prev.args); } finally { tornando = false; salvaNoteDocumentoSospeso = false; }
@@ -1295,10 +1516,12 @@
   mostraVoce = traccia("s-verifica", mostraVoce);
   apriNC = traccia("s-nc", apriNC);
   mostraDocumento = traccia("s-documento", mostraDocumento);
+  mostraRapporto = traccia("s-rapporto", mostraRapporto);
   apriDispositivo = traccia("s-dispositivo", apriDispositivo);
   apriModifica = traccia("s-modifica", apriModifica);
   apriImpostazioni = traccia("s-impostazioni", apriImpostazioni);
   el("btn-indietro-glob").addEventListener("click", indietroSenzaSalvare);
+  el("btn-home-glob").addEventListener("click", tornaAlMenuPrincipale);
 
   // ---------- avvio ----------
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -1308,7 +1531,7 @@
   if (!nome) { mostra("s-registrazione"); return; }
   registraTecnico(nome);
   stato.visita = leggi(CHIAVI.visita, null);
-  if (stato.visita && Array.isArray(stato.visita.interventi)) disegnaVisita();
+  if (stato.visita && Array.isArray(stato.visita.interventi)) { salvaVisita(); disegnaVisita(); }
   else { stato.visita = null; preparaHome(); }
   svuotaCoda();
   Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]).then(function () {
