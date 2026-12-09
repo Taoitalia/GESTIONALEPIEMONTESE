@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<meta name="versione-app" content="14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16233a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -255,6 +256,11 @@
 
   .indietro-glob{flex:none;background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:650;min-height:42px}
   .indietro-glob:active{background:rgba(255,255,255,.22)}
+  .home-glob{display:inline-flex;align-items:center;gap:7px}
+  .home-glob svg{flex:none}
+  .testata h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .piano-card.libera{background:var(--inchiostro-2)}
+  @media (max-width:560px){ .home-glob span{display:none} .home-glob{padding:8px 11px} }
   @media (max-width:420px){ .indietro-glob{padding:8px 11px;font-size:14px} .testata .icona-tonda{display:none} }
 
   /* documento */
@@ -305,6 +311,7 @@
 
 <header class="testata">
   <button type="button" class="indietro-glob nascosto" id="btn-indietro-glob" title="Torna alla schermata precedente senza salvare">&larr; Indietro</button>
+  <button type="button" class="indietro-glob home-glob nascosto" id="btn-home-glob" title="Menù principale: interventi assegnati"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Menù principale</span></button>
   <div class="icona-tonda" id="iniziali">—</div>
   <h1 id="intestazione">Manutenzione antincendio<small id="sottotitolo">check list di controllo</small></h1>
   <div class="barra-avanz"><div id="avanzamento" style="width:0%"></div></div>
@@ -361,7 +368,7 @@
       <div class="det" id="visita-det"></div>
     </div>
     <div id="blocco-piano" class="nascosto"></div>
-    <h2 class="tit-menu" id="tit-menu">Menù principale</h2>
+    <h2 class="tit-menu" id="tit-menu">Tipi di intervento</h2>
     <p class="sotto" style="margin-bottom:12px" id="sotto-menu">Scegli il tipo di intervento da aggiungere alla visita.</p>
     <div class="menu" id="menu-principale"></div>
 
@@ -369,13 +376,17 @@
       <h3 class="tit-interventi">Interventi di questa visita</h3>
       <div id="elenco-interventi"></div>
     </div>
+    <div id="box-riepilogo" class="nascosto">
+      <button class="btn verde" id="btn-riepilogo">Riepilogo e firme</button>
+      <p class="aiuto" id="aiuto-riepilogo" style="text-align:center;margin-top:6px"></p>
+    </div>
     <button class="btn chiaro" id="btn-chiudi-visita">Chiudi la visita</button>
     <div class="pie"><button class="link" id="btn-modifica-visita">Modifica dati della visita</button></div>
   </section>
 
   <!-- DISPOSITIVO DEL PIANO -->
   <section id="s-dispositivo" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <div class="cartiglio">
       <div class="cod" id="disp-sezione"></div>
       <div class="nome" id="disp-nome"></div>
@@ -393,7 +404,7 @@
 
   <!-- PROPOSTA DI MODIFICA DATI -->
   <section id="s-modifica" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <h2>Modifica i dati</h2>
     <p class="sotto" id="mod-nome"></p>
     <div class="avviso info">Le modifiche vengono inviate all'ufficio e diventano valide solo dopo la sua approvazione.</div>
@@ -404,7 +415,7 @@
 
   <!-- SOTTOSEZIONI DI UNA VOCE DEL MENU -->
   <section id="s-sezione" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <h2 id="sezione-titolo"></h2>
     <p class="sotto" id="sezione-sotto"></p>
     <div class="menu uno" id="menu-sezione"></div>
@@ -412,7 +423,7 @@
 
   <!-- NUOVO INTERVENTO -->
   <section id="s-nuovo" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <div class="cartiglio">
       <div class="cod" id="nuovo-sezione"></div>
       <div class="nome" id="nuovo-nome"></div>
@@ -432,7 +443,7 @@
 
   <!-- UNA VOCE PER VIDEATA -->
   <section id="s-verifica" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <div class="cartiglio">
       <div class="cod" id="cart-cod"></div>
       <div class="det" id="cart-det"></div>
@@ -461,7 +472,7 @@
 
   <!-- NON CONFORMITA' -->
   <section id="s-nc" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
     <div class="num-nc" id="num-nc"></div>
     <h2>Non conformità</h2>
     <p class="sotto" id="voce-nc"></p>
@@ -474,10 +485,10 @@
     <button class="btn chiaro" id="btn-annulla-nc">Annulla, torna alla voce</button>
   </section>
 
-  <!-- DOCUMENTO: CHECK LIST COMPILATA + FIRME + PDF -->
+  <!-- DOCUMENTO: UNA CHECK LIST COMPILATA (senza firme) -->
   <section id="s-documento" class="nascosto">
-    <button class="torna-menu" type="button">&larr; Menù principale</button>
-    <div id="banner-chiuso" class="chiuso-banner nascosto">Documento chiuso: PDF creato, non più modificabile.</div>
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
+    <div id="banner-chiuso" class="chiuso-banner nascosto"></div>
     <div class="foglio">
       <div style="display:flex;justify-content:space-between;gap:10px">
         <div class="az" id="doc-azienda"></div>
@@ -494,8 +505,40 @@
       </div>
       <p class="aiuto" id="aiuto-tocca" style="margin:0 0 6px">Tocca una voce per correggerla.</p>
       <table class="tab-voci"><thead><tr><th>N.</th><th>Attività</th><th style="text-align:right">Esito</th></tr></thead><tbody id="doc-voci"></tbody></table>
-      <div class="sez">Note generali</div>
-      <textarea id="campo-note-generali" placeholder="Anomalie da ripristinare, materiale sostituito, osservazioni per il cliente…"></textarea>
+      <div class="sez">Note su questa check list</div>
+      <textarea id="campo-note-generali" placeholder="Anomalie da ripristinare, materiale sostituito…"></textarea>
+    </div>
+    <button class="btn verde" id="btn-conferma-checklist">Conferma la check list</button>
+    <button class="btn nascosto" id="btn-apri-rapporto-doc">Apri il rapporto firmato</button>
+    <p class="aiuto" id="aiuto-conferma" style="text-align:center">Le firme si mettono una sola volta, alla fine, sul riepilogo di tutte le check list della visita.</p>
+    <button class="btn chiaro torna-menu-grande" type="button">Torna al menù della visita</button>
+  </section>
+
+  <!-- RIEPILOGO DELLA VISITA: unico documento da firmare -->
+  <section id="s-rapporto" class="nascosto">
+    <button class="torna-menu" type="button">&larr; Menù della visita</button>
+    <div id="banner-rapporto" class="chiuso-banner nascosto"></div>
+    <div class="foglio">
+      <div style="display:flex;justify-content:space-between;gap:10px">
+        <div class="az" id="rap-azienda"></div>
+        <div class="mod" id="rap-numero"></div>
+      </div>
+      <div class="tt">RAPPORTO DI INTERVENTO</div>
+      <div class="nm">Riepilogo delle check list eseguite</div>
+      <dl id="rap-dati"></dl>
+      <div class="contatori">
+        <div class="k-c"><b id="rk-c">0</b><span>Conformi</span></div>
+        <div><b id="rk-na">0</b><span>Non appl.</span></div>
+        <div><b id="rk-ne">0</b><span>Non eseg.</span></div>
+        <div class="k-nc"><b id="rk-nc">0</b><span>Non conf.</span></div>
+      </div>
+      <table class="tab-voci"><thead><tr><th>N.</th><th>Check list e impianto</th><th style="text-align:right">Esito</th></tr></thead><tbody id="rap-righe"></tbody></table>
+      <div id="rap-nc-box" class="nascosto">
+        <div class="sez">Non conformità rilevate</div>
+        <table class="tab-voci"><tbody id="rap-nc"></tbody></table>
+      </div>
+      <div class="sez">Note generali del rapporto</div>
+      <textarea id="campo-note-rapporto" placeholder="Osservazioni per il cliente, materiale sostituito, interventi da programmare…"></textarea>
 
       <div class="sez" style="margin-top:22px">Firme — data verifica <span id="doc-data-firme"></span></div>
       <div class="firme-griglia">
@@ -529,7 +572,7 @@
     </div>
 
     <button class="btn verde" id="btn-crea-pdf" disabled>Crea PDF definitivo</button>
-    <p class="aiuto" id="aiuto-pdf" style="text-align:center">Disponibile dopo la firma del tecnico e del cliente. Dopo la creazione il documento non si può più modificare.</p>
+    <p class="aiuto" id="aiuto-pdf" style="text-align:center"></p>
 
     <div class="pdf-pronto nascosto" id="box-pdf">
       <h3>PDF creato</h3>
@@ -537,7 +580,7 @@
       <button class="btn" id="btn-scarica-pdf">Scarica / apri il PDF</button>
       <button class="btn chiaro nascosto" id="btn-condividi-pdf">Condividi il PDF</button>
     </div>
-    <button class="btn chiaro torna-menu-grande" type="button">Torna al menù principale</button>
+    <button class="btn chiaro torna-menu-grande" type="button">Torna al menù della visita</button>
   </section>
 
   <!-- IMPOSTAZIONI -->

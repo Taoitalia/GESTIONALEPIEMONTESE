@@ -1,3 +1,33 @@
+/* Se qualcosa va storto all'avvio, al posto dello schermo bianco compare un
+   messaggio con le istruzioni e il pulsante per ripristinare la app. */
+function mostraErroreAvvio(testo) {
+  try {
+    var box = document.getElementById("errore-avvio");
+    if (!box) {
+      box = document.createElement("div"); box.id = "errore-avvio";
+      box.style.cssText = "margin:24px 16px;padding:18px;border-radius:14px;background:#fbe9e5;color:#7d2416;border:1.5px solid #e7a597;font:16px/1.45 system-ui,sans-serif";
+      (document.querySelector("main") || document.body).prepend(box);
+    }
+    box.innerHTML = "<b style='font-size:18px'>La app non si è avviata correttamente</b><p style='margin:8px 0'></p>" +
+      "<p style='margin:8px 0;font-size:14.5px'>Le check list già compilate restano salvate sul dispositivo. Se il problema continua, avvisa l'ufficio con il testo qui sopra.</p>" +
+      "<button type='button' id='btn-ripristina' style='margin-top:6px;padding:12px 16px;border:none;border-radius:10px;background:#16233a;color:#fff;font-size:16px;font-weight:650'>Scarica di nuovo la app</button>";
+    box.querySelector("p").textContent = testo;
+    box.querySelector("#btn-ripristina").onclick = function () {
+      var fine = function () { location.reload(); };
+      try {
+        var lavori = [];
+        if (navigator.serviceWorker) lavori.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+        if (window.caches) lavori.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));
+        Promise.all(lavori).then(fine, fine);
+      } catch (e) { fine(); }
+    };
+  } catch (e) {}
+}
+window.addEventListener("error", function (ev) {
+  var visibili = document.querySelectorAll("main > section:not(.nascosto)").length;
+  if (!visibili) mostraErroreAvvio("Errore: " + (ev.message || "sconosciuto") + (ev.filename ? " (" + ev.filename.split("/").pop() + ":" + ev.lineno + ")" : ""));
+});
+
 /* Checklist manutenzione antincendio — logica della app.
    Una VISITA = un cliente; dentro la visita si aggiungono quanti INTERVENTI
    servono (stesso tipo o tipi diversi). Ogni intervento: voci una per
@@ -13,6 +43,12 @@
   };
 
   var el = function (id) { return document.getElementById(id); };
+  /* collega un evento; se l'elemento manca (file non aggiornati insieme) lo segnala invece di bloccare la app */
+  var mancanti = [];
+  function su(id, evento, fn) {
+    var e = el(id);
+    if (e) e.addEventListener(evento, fn); else mancanti.push(id);
+  }
   var stato = { tecnico: "", clienti: [], visita: null, it: null, lista: null, daDocumento: false };
 
   function configurata() { return !!(CFG.URL_SCRIPT && CFG.URL_SCRIPT.indexOf("/exec") > -1); }
@@ -1346,20 +1382,20 @@
   function chiudiImpostazioni() { if (stato.visita) disegnaVisita(); else preparaHome(); }
 
   // ---------- eventi ----------
-  el("btn-registra").addEventListener("click", function () {
+  su("btn-registra", "click", function () {
     if (!registraTecnico(el("campo-nome").value)) return;
     preparaHome();
     Promise.all([scaricaClienti().catch(function () {}), scaricaPiani().catch(function () {})]).then(function () {
       if (!el("s-home").classList.contains("nascosto") && !el("campo-cliente").value) preparaHome();
     });
   });
-  el("campo-nome").addEventListener("keydown", function (ev) { if (ev.key === "Enter") el("btn-registra").click(); });
-  el("campo-cliente").addEventListener("change", aggiornaCampoCliente);
-  el("btn-apri-visita").addEventListener("click", apriVisita);
-  el("btn-chiudi-visita").addEventListener("click", chiudiVisita);
-  el("btn-modifica-visita").addEventListener("click", function () { preparaHome(true); });
-  el("btn-inizia").addEventListener("click", iniziaIntervento);
-  el("btn-torna-sezione").addEventListener("click", function () {
+  su("campo-nome", "keydown", function (ev) { if (ev.key === "Enter") el("btn-registra").click(); });
+  su("campo-cliente", "change", aggiornaCampoCliente);
+  su("btn-apri-visita", "click", apriVisita);
+  su("btn-chiudi-visita", "click", chiudiVisita);
+  su("btn-modifica-visita", "click", function () { preparaHome(true); });
+  su("btn-inizia", "click", iniziaIntervento);
+  su("btn-torna-sezione", "click", function () {
     var m = stato.nuovaLista && vocePerLista(stato.nuovaLista.id);
     if (m) apriSezione(m); else tornaAlMenu();
   });
@@ -1370,60 +1406,60 @@
   Array.prototype.forEach.call(document.querySelectorAll(".scelta"), function (b) {
     b.addEventListener("click", function () { scegli(b.getAttribute("data-e")); });
   });
-  el("btn-agg-nota").addEventListener("click", function () {
+  su("btn-agg-nota", "click", function () {
     el("btn-agg-nota").classList.add("nascosto");
     el("campo-nota-voce").classList.remove("nascosto");
     el("campo-nota-voce").focus();
   });
-  el("btn-indietro").addEventListener("click", function () {
+  su("btn-indietro", "click", function () {
     if (stato.it.indice > 0) { stato.daDocumento = false; stato.it.indice--; mostraVoce(); }
   });
-  el("btn-al-documento").addEventListener("click", function () { stato.daDocumento = false; mostraDocumento(); });
-  el("btn-elimina-intervento").addEventListener("click", function () {
+  su("btn-al-documento", "click", function () { stato.daDocumento = false; mostraDocumento(); });
+  su("btn-elimina-intervento", "click", function () {
     if (!stato.it || stato.it.stato === "chiuso") return;
     if (!confirm("Eliminare questo intervento? Le voci compilate andranno perse.")) return;
     var id = stato.it.id;
     stato.visita.interventi = stato.visita.interventi.filter(function (x) { return x.id !== id; });
     salvaVisita(); disegnaVisita();
   });
-  el("btn-conferma-nc").addEventListener("click", confermaNC);
-  el("btn-annulla-nc").addEventListener("click", function () { mostraVoce(); });
+  su("btn-conferma-nc", "click", confermaNC);
+  su("btn-annulla-nc", "click", function () { mostraVoce(); });
 
-  el("campo-note-generali").addEventListener("input", function () { if (stato.it) stato.it.noteGenerali = this.value; });
-  el("campo-note-generali").addEventListener("change", salvaNoteDocumento);
-  el("btn-conferma-tecnico").addEventListener("click", confermaFirmaTecnico);
-  el("btn-conferma-cliente").addEventListener("click", confermaFirmaCliente);
-  el("btn-rifai-firme").addEventListener("click", rifaiFirme);
-  el("spunta-no-cliente").addEventListener("change", function () {
+  su("campo-note-generali", "input", function () { if (stato.it) stato.it.noteGenerali = this.value; });
+  su("campo-note-generali", "change", salvaNoteDocumento);
+  su("btn-conferma-tecnico", "click", confermaFirmaTecnico);
+  su("btn-conferma-cliente", "click", confermaFirmaCliente);
+  su("btn-rifai-firme", "click", rifaiFirme);
+  su("spunta-no-cliente", "change", function () {
     el("area-firma-cliente").classList.toggle("nascosto", this.checked);
     if (!this.checked) FIRME.cliente.prepara();
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-cancella]"), function (b) {
     b.addEventListener("click", function () { FIRME[b.getAttribute("data-cancella")].cancella(); });
   });
-  el("btn-crea-pdf").addEventListener("click", creaPdfDefinitivo);
-  el("btn-conferma-checklist").addEventListener("click", confermaChecklist);
-  el("btn-riepilogo").addEventListener("click", function () { apriRapporto(null); });
-  el("btn-apri-rapporto-doc").addEventListener("click", function () { if (stato.it && stato.it.rapportoId) apriRapporto(stato.it.rapportoId); });
-  el("campo-note-rapporto").addEventListener("input", function () { var r = stato.visita && stato.visita.rapporto; if (r && !r.chiuso_il) r.note = this.value; });
-  el("campo-note-rapporto").addEventListener("change", salvaNoteDocumento);
-  el("btn-scarica-pdf").addEventListener("click", scaricaPdf);
-  el("btn-condividi-pdf").addEventListener("click", condividiPdf);
+  su("btn-crea-pdf", "click", creaPdfDefinitivo);
+  su("btn-conferma-checklist", "click", confermaChecklist);
+  su("btn-riepilogo", "click", function () { apriRapporto(null); });
+  su("btn-apri-rapporto-doc", "click", function () { if (stato.it && stato.it.rapportoId) apriRapporto(stato.it.rapportoId); });
+  su("campo-note-rapporto", "input", function () { var r = stato.visita && stato.visita.rapporto; if (r && !r.chiuso_il) r.note = this.value; });
+  su("campo-note-rapporto", "change", salvaNoteDocumento);
+  su("btn-scarica-pdf", "click", scaricaPdf);
+  su("btn-condividi-pdf", "click", condividiPdf);
 
-  el("btn-modifica-dati").addEventListener("click", function () { apriModifica(); });
-  el("btn-proponi").addEventListener("click", proponiModifiche);
-  el("btn-annulla-mod").addEventListener("click", function () { apriDispositivo(stato.disp.sezKey, stato.disp.devId); });
-  el("btn-impostazioni").addEventListener("click", function () { apriImpostazioni(); });
-  el("btn-chiudi-impostazioni").addEventListener("click", chiudiImpostazioni);
-  el("btn-salva-nome").addEventListener("click", function () {
+  su("btn-modifica-dati", "click", function () { apriModifica(); });
+  su("btn-proponi", "click", proponiModifiche);
+  su("btn-annulla-mod", "click", function () { apriDispositivo(stato.disp.sezKey, stato.disp.devId); });
+  su("btn-impostazioni", "click", function () { apriImpostazioni(); });
+  su("btn-chiudi-impostazioni", "click", chiudiImpostazioni);
+  su("btn-salva-nome", "click", function () {
     if (registraTecnico(el("campo-nome-mod").value)) { alert("Nominativo aggiornato."); chiudiImpostazioni(); }
   });
-  el("btn-aggiorna").addEventListener("click", function () {
+  su("btn-aggiorna", "click", function () {
     Promise.all([scaricaClienti(), scaricaPiani()])
       .then(function (r) { alert("Aggiornati: elenco clienti e piani di lavoro (" + r[1].length + " assegnati)."); chiudiImpostazioni(); })
       .catch(function () { alert("Non riesco a collegarmi all'ufficio. Controlla la linea e riprova."); });
   });
-  el("btn-invia-coda").addEventListener("click", function () {
+  su("btn-invia-coda", "click", function () {
     if (!coda().length) { alert("Nessun documento in attesa."); return; }
     svuotaCoda().then(function (n) {
       alert(n ? "Documenti inviati: " + n + "." : "Invio non riuscito: nessun collegamento.");
@@ -1520,8 +1556,18 @@
   apriDispositivo = traccia("s-dispositivo", apriDispositivo);
   apriModifica = traccia("s-modifica", apriModifica);
   apriImpostazioni = traccia("s-impostazioni", apriImpostazioni);
-  el("btn-indietro-glob").addEventListener("click", indietroSenzaSalvare);
-  el("btn-home-glob").addEventListener("click", tornaAlMenuPrincipale);
+  su("btn-indietro-glob", "click", indietroSenzaSalvare);
+  su("btn-home-glob", "click", tornaAlMenuPrincipale);
+
+  // ---------- controllo: i file della app devono essere della stessa versione ----------
+  var VERSIONE_APP = "14";
+  var metaV = document.querySelector("meta[name=versione-app]");
+  var problemi = [];
+  if (!metaV || metaV.content !== VERSIONE_APP) problemi.push("index.html");
+  if (!window.PdfChecklist || !window.PdfChecklist.creaRapporto) problemi.push("pdf.js");
+  if (!window.CHECKLIST || !window.CHECKLIST.length) problemi.push("checklist.js");
+  if (mancanti.length && problemi.indexOf("index.html") < 0) problemi.push("index.html");
+  if (problemi.length) { mostraErroreAvvio("Aggiornamento incompleto della app: questi file non sono della stessa versione di app.js: " + problemi.join(", ") + "."); return; }
 
   // ---------- avvio ----------
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
