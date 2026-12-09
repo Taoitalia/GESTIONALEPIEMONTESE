@@ -17,7 +17,7 @@
 
 window.CONFIG = {
 
-  URL_SCRIPT: "https://script.google.com/macros/s/AKfycbzNQrSynIOa_JH-JGnNlpijNfpJAA2ie8uK-nxtD9KjFemLiABtjcC6x4nzHRycb8Kn/exec",          // es. "https://script.google.com/macros/s/XXXX/exec"
+  URL_SCRIPT: "",          // es. "https://script.google.com/macros/s/XXXX/exec"
 
   CODICE_APP: "antincendio-2026-app",
 
