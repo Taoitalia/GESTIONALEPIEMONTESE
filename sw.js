@@ -2,7 +2,7 @@
    Dopo ogni modifica alla app, cambia il numero di VERSIONE qui sotto:
    i telefoni scaricano la nuova versione al primo avvio utile. */
 
-const VERSIONE = "antincendio-v17";
+const VERSIONE = "antincendio-v18";
 const FILE = ["./", "./index.html", "./config.js", "./checklist.js", "./jspdf.umd.min.js", "./jspdf.plugin.autotable.min.js", "./pdf.js", "./app.js", "./manifest.json",
               "./icona-192.png", "./icona-512.png", "./icona-180.png"];
 

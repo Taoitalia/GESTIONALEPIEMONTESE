@@ -338,6 +338,7 @@ window.addEventListener("error", function (ev) {
     rilevatore: '<path d="M3.5 5h17"/><path d="M5.5 5v1.5c0 2.8 2.9 4.5 6.5 4.5s6.5-1.7 6.5-4.5V5"/><path d="M8.5 14.5c-.8 1.2.8 2.3 0 3.5M12 14.5c-.8 1.2.8 2.3 0 3.5M15.5 14.5c-.8 1.2.8 2.3 0 3.5"/>',
     sprinkler: '<path d="M12 3v5"/><path d="M8 8h8"/><path d="M10 8l1 4h2l1-4"/><path d="M12 15v1.5M8 14.5l-1.2 2M16 14.5l1.2 2M5 13l-2 1M19 13l2 1M12 19.5v1M7.5 19l-.8 1.5M16.5 19l.8 1.5"/>',
     efc: '<path d="M3 20.5h18"/><path d="M4.5 20.5 8 13.5h8l3.5 7"/><path d="M12 11V3"/><path d="M9 6l3-3 3 3"/><path d="M7.5 9.5l1.5-1.5M16.5 9.5 15 8"/>',
+    idrante: '<circle cx="11" cy="12" r="7.5"/><circle cx="11" cy="12" r="4.5"/><circle cx="11" cy="12" r="1.5"/><path d="M18.5 12h2.5v7.5h-3.5"/><path d="M15.5 19.5h2"/>',
     soccorso: '<rect x="3" y="6.5" width="18" height="13.5" rx="2"/><path d="M9 6.5V4.5h6v2"/><path d="M12 10v6.5M8.75 13.25h6.5"/>',
     controllo: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 13l2.5 2.5 4.5-4.5"/>',
     revisione: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/>',
@@ -347,16 +348,18 @@ window.addEventListener("error", function (ev) {
     return '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" ' +
       'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONE[nome] || ICONE.controllo) + '</svg>';
   }
-  var ICONA_LISTA = { "EST-CP": "controllo", "EST-RP": "revisione", "EST-CL": "collaudo", S32: "porta", S37: "luce",
+  var ICONA_LISTA = { "EST-CP": "controllo", "EST-RP": "revisione", "EST-CL": "collaudo",
+    "IDR-CS": "controllo", "IDR-MA": "revisione", "IDR-CQ": "collaudo", S32: "porta", S37: "luce",
     S56: "acqua", S04: "pompa", S05: "pompa", S06: "pompa", R01: "rilevatore", S07: "sprinkler", S08: "sprinkler", S25: "efc", PS30: "soccorso" };
   function iconaLista(id) { return ICONA_LISTA[id] || "controllo"; }
 
-  /* Le sei voci del menu principale; quelle con piu' check list aprono le sottosezioni. */
+  /* Le voci del menu principale; quelle con piu' check list aprono le sottosezioni. */
   var MENU = [
     { titolo: "Estintori", icona: "estintore", liste: ["EST-CP", "EST-RP", "EST-CL"] },
     { titolo: "Serramenti tagliafuoco", icona: "porta", liste: ["S32"] },
     { titolo: "Illuminazione di sicurezza", icona: "luce", liste: ["S37"] },
     { titolo: "Impianto idrico e gruppi pressurizzazione", icona: "acqua", liste: ["S56", "S04", "S05", "S06"] },
+    { titolo: "Idranti e naspi", icona: "idrante", liste: ["IDR-CS", "IDR-MA", "IDR-CQ"] },
     { titolo: "Impianto rilevazione incendio, sprinkler ed evacuatori fumo/calore", icona: "rilevatore", liste: ["R01", "S07", "S08", "S25"] },
     { titolo: "Cassetta pronto soccorso", icona: "soccorso", liste: ["PS30"] }
   ];
@@ -433,13 +436,15 @@ window.addEventListener("error", function (ev) {
       (l.norma ? " · rif. norm. " + l.norma : "") : "";
     var gia = l ? stessoTipo(l.id).length : 0;
     var estintore = l && l.gruppo === "Estintori";
+    var idrante = l && l.gruppo === "Idranti e naspi";
     el("campo-identificativo").placeholder = estintore
       ? "Es. postazione 12 — matricola 123456"
+      : idrante ? "Es. Naspo n. 3 piano terra, Idrante UNI 45 n. 2, Attacco VVF"
       : "Es. Gruppo pompe 2, Porta REI n. 12, Piano terra";
     el("ident-facolt").textContent = gia ? "(obbligatorio)" : "(facoltativo)";
     el("aiuto-ident").textContent = gia
-      ? "In questa visita c'è già " + (gia === 1 ? "un intervento" : gia + " interventi") + " di questo tipo: indica quale " + (estintore ? "estintore" : "impianto") + " stai controllando."
-      : estintore ? "Indica postazione e/o matricola dell'estintore." : "Serve a distinguere più interventi dello stesso tipo.";
+      ? "In questa visita c'è già " + (gia === 1 ? "un intervento" : gia + " interventi") + " di questo tipo: indica quale " + (estintore ? "estintore" : idrante ? "apparecchio" : "impianto") + " stai controllando."
+      : estintore ? "Indica postazione e/o matricola dell'estintore." : idrante ? "Indica tipo e numero dell'apparecchio (idrante, naspo, attacco autopompa)." : "Serve a distinguere più interventi dello stesso tipo.";
   }
   function iniziaIntervento() {
     var l = listaScelta();
@@ -1598,12 +1603,12 @@ window.addEventListener("error", function (ev) {
   su("btn-home-glob", "click", tornaAlMenuPrincipale);
 
   // ---------- controllo: i file della app devono essere della stessa versione ----------
-  var VERSIONE_APP = "14";
+  var VERSIONE_APP = "15";
   var metaV = document.querySelector("meta[name=versione-app]");
   var problemi = [];
   if (!metaV || metaV.content !== VERSIONE_APP) problemi.push("index.html");
   if (!window.PdfChecklist || !window.PdfChecklist.creaRapporto) problemi.push("pdf.js");
-  if (!window.CHECKLIST || !window.CHECKLIST.length) problemi.push("checklist.js");
+  if (!window.CHECKLIST || !window.CHECKLIST.some(function (c) { return c.id === "IDR-CS"; })) problemi.push("checklist.js");
   if (mancanti.length && problemi.indexOf("index.html") < 0) problemi.push("index.html");
   if (problemi.length) { mostraErroreAvvio("Aggiornamento incompleto della app: questi file non sono della stessa versione di app.js: " + problemi.join(", ") + "."); return; }
 
